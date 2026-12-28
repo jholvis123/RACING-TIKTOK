@@ -37,6 +37,20 @@ public class SessionTests
     }
 
     [Fact]
+    public void Al_irse_gente_baja_la_meta_de_likes()
+    {
+        var session = TestData.Session();
+        for (var i = 0; i < 20; i++) session.Join($"u{i}");
+        session.Run(20);
+        Assert.Equal(3000, session.CrowdLikeGoal);
+        session.ReportViewers(2);
+        Assert.Equal(500, session.CrowdLikeGoal);
+        for (var i = 0; i < 20; i++) session.Join($"n{i}");
+        session.ReportViewers(22);
+        Assert.Equal(500, session.CrowdLikeGoal);
+    }
+
+    [Fact]
     public void Quien_vuelve_recupera_su_coche_con_su_distancia_y_su_impulso()
     {
         var session = TestData.Session();

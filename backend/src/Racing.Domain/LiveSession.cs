@@ -135,6 +135,8 @@ public sealed class LiveSession
             racer.Player.IsConnected = false;
             Race.Retire(racer.Player.Id);
         }
+        // Con menos público la meta baja; nunca sube a mitad de camino.
+        CrowdLikeGoal = Math.Min(CrowdLikeGoal, CrowdGoalNow);
     }
 
     /// <summary>Inicia la carrera en espera o, tras un podio, la siguiente.</summary>
@@ -289,14 +291,14 @@ public sealed class LiveSession
         crowdBoostSeconds = Math.Max(0, crowdBoostSeconds - Race.StepSeconds);
         if (Race.Status == RaceStatus.Countdown)
         {
-            SetCrowdGoal();
+            CrowdLikeGoal = CrowdGoalNow;
         }
         if (Race.Status != RaceStatus.Running || CrowdLikes < CrowdLikeGoal)
         {
             return;
         }
         CrowdLikes %= CrowdLikeGoal;
-        SetCrowdGoal();
+        CrowdLikeGoal = CrowdGoalNow;
         crowdBoostSeconds = rules.CrowdBoostSeconds;
         foreach (var racer in Race.Ranking)
         {
@@ -304,8 +306,8 @@ public sealed class LiveSession
         }
     }
 
-    private void SetCrowdGoal() =>
-        CrowdLikeGoal = Math.Max(rules.MinCrowdLikeGoal, Race.Ranking.Count * rules.CrowdLikesPerRacer);
+    private int CrowdGoalNow =>
+        Math.Max(rules.MinCrowdLikeGoal, Race.Ranking.Count * rules.CrowdLikesPerRacer);
 
     private double SprintFactor => Race.IsFinalSprint ? rules.FinalSprintFactor : 1;
 
