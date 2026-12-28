@@ -86,12 +86,12 @@ describe('RaceHud', () => {
       finalSprintFactor: 3,
     };
     let seen = '';
-    for (let turn = 0; turn < 5; turn++) {
+    for (let turn = 0; turn < 7; turn++) {
       await show({ interaction: interaction({ guide }) });
       seen += all('app-how-to-play')[0].textContent;
       vi.advanceTimersByTime(HUD.tipMs);
     }
-    for (const text of ['Comenta', '77 likes', '33 monedas', '555 monedas']) {
+    for (const text of ['Tap, tap', 'Comenta', '77 likes', '33 monedas', '555 monedas']) {
       expect(seen).toContain(text);
     }
     await show({ interaction: interaction({ guide, finalSprint: true }) });
