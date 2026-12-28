@@ -71,6 +71,9 @@ export class Broadcast {
 
   private statusMessage(): string | null {
     const snapshot = this.snapshot();
+    if (this.source.denied()) {
+      return 'Sin acceso: revisa la clave del enlace';
+    }
     if (!this.source.connected()) {
       return snapshot ? 'Recuperando la conexión' : 'Conectando con la carrera';
     }

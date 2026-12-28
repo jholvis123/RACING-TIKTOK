@@ -45,7 +45,8 @@ section {
 }
 
 .state p,
-.state ol {
+.state ol,
+.state ul {
   margin: 0 0 8px;
 }
 

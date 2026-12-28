@@ -43,6 +43,11 @@ public sealed record RaceRules
     /// <summary>Máximo de impulso acumulado por coche.</summary>
     public double MaxBoostSeconds { get; init; } = 60;
 
+    /// <summary>Tramo máximo de impulso seguido. Lo que sobra no se pierde: se usa tras el descanso.</summary>
+    public double BoostBurstSeconds { get; init; } = 10;
+
+    public double BoostRestSeconds { get; init; } = 2;
+
     public double PointsPerDiamond { get; init; } = 1;
 
     /// <summary>Puntos de regalos concretos, por identificador; el resto usa los diamantes.</summary>
@@ -65,6 +70,7 @@ public sealed record RaceRules
         Require(Acceleration > 0 && Braking > 0 && Grip > 0, "la aceleración, la frenada y el agarre");
         Require(PaceVariation is >= 0 and < 0.5, "PaceVariation");
         Require(BoostFactor >= 1 && BoostSecondsPerPoint >= 0 && MaxBoostSeconds >= 0, "los impulsos");
+        Require(BoostBurstSeconds > 0 && BoostRestSeconds >= 0, "los tramos de impulso");
         Require(PointsPerDiamond >= 0 && GiftPoints.Values.All(p => p >= 0), "los puntos de los regalos");
     }
 

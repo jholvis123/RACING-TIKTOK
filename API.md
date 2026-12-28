@@ -21,9 +21,18 @@ El historial devuelve 503 si el servidor funciona sin base de datos.
 
 No hay una ruta para crear carreras: cada sesión prepara la siguiente por sí sola.
 
-## Administración
+## Acceso
 
-Iniciar y finalizar exigen la cabecera `X-Admin-Key` con el valor de `Racing:AdminKey` (32 caracteres o más). Se define fuera del repositorio, con `dotnet user-secrets` o la variable `Racing__AdminKey`. Si no se define, ambas rutas devuelven siempre 401.
+La clave se envía en la cabecera `Authorization: Bearer <clave>`.
+
+| Clave | Permite | Si falta en la configuración |
+|---|---|---|
+| `Racing:ScreenKey` | Ver carreras, por API y por SignalR | En desarrollo, acceso abierto. En producción, el servidor no arranca |
+| `Racing:AdminKey` | Lo anterior, iniciar y finalizar | Nadie puede iniciar ni finalizar por la API |
+
+Deben tener 32 caracteres o más y se definen fuera del repositorio, con `dotnet user-secrets` o las variables `Racing__ScreenKey` y `Racing__AdminKey`. Sin clave válida la respuesta es 401; con una clave sin permiso suficiente, 403.
+
+Quien tenga el enlace de la pantalla puede ver la carrera, pero no modificarla. No lo muestres en directo.
 
 ## Acciones del simulador
 

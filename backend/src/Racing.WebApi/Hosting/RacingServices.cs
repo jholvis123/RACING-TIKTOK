@@ -2,6 +2,7 @@ using System.Text.Json;
 using Racing.Application;
 using Racing.Domain;
 using Racing.Infrastructure;
+using Racing.WebApi.Access;
 
 namespace Racing.WebApi.Hosting;
 
@@ -32,7 +33,7 @@ public static class RacingServices
         services.AddSingleton(_ =>
         {
             var options = configuration.GetSection("Racing").Get<RacingOptions>() ?? new RacingOptions();
-            options.EnsureValid();
+            options.EnsureValid(environment.IsDevelopment());
             return options;
         });
         services.AddSingleton(provider =>
@@ -42,6 +43,7 @@ public static class RacingServices
             var clock = provider.GetRequiredService<TimeProvider>();
             return new SessionRegistry(options.Sessions.Distinct(), options.Rules, LoadTrack(), journal, clock);
         });
+        services.AddKeyAccess();
         services.AddSingleton<LiveEventIngestor>();
         services.AddSingleton<RaceQueries>();
         services.AddHostedService<RaceEngineService>();

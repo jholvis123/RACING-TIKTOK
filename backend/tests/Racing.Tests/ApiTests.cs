@@ -15,6 +15,7 @@ namespace Racing.Tests;
 public class ApiTests
 {
     private const string AdminKey = "clave-de-prueba-con-32-caracteres-o-mas";
+    private const string ScreenKey = "otra-clave-de-prueba-con-32-caracteres";
     private const string Actions = "/api/dev/sessions/principal/actions";
 
     private static WebApplicationFactory<Program> Server(string environment = "Development", IRaceStore? store = null) =>
@@ -27,16 +28,18 @@ public class ApiTests
             host.UseSetting("Racing:AdminKey", AdminKey);
             if (store is not null)
             {
+                host.UseSetting("Racing:ScreenKey", ScreenKey);
                 host.UseSetting("ConnectionStrings:Racing", "Server=sin-uso");
                 host.ConfigureTestServices(services => services.AddSingleton(store));
             }
         });
 
-    private static HubConnection Connect(WebApplicationFactory<Program> server) =>
+    private static HubConnection Connect(WebApplicationFactory<Program> server, string? key = null) =>
         new HubConnectionBuilder()
             .WithUrl(new Uri(server.Server.BaseAddress, "hubs/racing"), options =>
             {
                 options.HttpMessageHandlerFactory = _ => server.Server.CreateHandler();
+                options.AccessTokenProvider = () => Task.FromResult(key);
                 options.Transports = HttpTransportType.LongPolling;
             })
             .Build();
@@ -124,12 +127,11 @@ public class ApiTests
         var races = await client.GetFromJsonAsync<JsonElement>("/api/races/active");
         var id = races[0].GetProperty("id").GetGuid();
         var finish = $"/api/races/{id}/finish";
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsync(finish, null)).StatusCode);
-        client.DefaultRequestHeaders.Add("X-Admin-Key", "incorrecta");
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsync(finish, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync(finish, null)).StatusCode);
+        client.DefaultRequestHeaders.Authorization = new("Bearer", "incorrecta");
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync(finish, null)).StatusCode);
 
-        client.DefaultRequestHeaders.Remove("X-Admin-Key");
-        client.DefaultRequestHeaders.Add("X-Admin-Key", AdminKey);
+        client.DefaultRequestHeaders.Authorization = new("Bearer", AdminKey);
         await Task.Delay(800);
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsync(finish, null)).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsync(finish, null)).StatusCode);
@@ -140,6 +142,56 @@ public class ApiTests
         Assert.Equal("demo_001", board[0].GetProperty("username").GetString());
         var history = await client.GetAsync("/api/races?sessionId=principal");
         Assert.Equal(HttpStatusCode.ServiceUnavailable, history.StatusCode);
+    }
+
+    [Fact]
+    public async Task En_produccion_solo_se_ve_la_carrera_con_clave()
+    {
+        await using var server = Server("Production", new StubStore());
+        using var client = server.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/races/active")).StatusCode);
+        await using var intruder = Connect(server);
+        await Assert.ThrowsAnyAsync<HttpRequestException>(() => intruder.StartAsync());
+
+        await using var screen = Connect(server, ScreenKey);
+        await screen.StartAsync();
+        var snapshot = await screen.InvokeAsync<JsonElement>("Watch", "principal");
+        Assert.Equal("WAITING", snapshot.GetProperty("status").GetString());
+
+        client.DefaultRequestHeaders.Authorization = new("Bearer", ScreenKey);
+        var races = await client.GetFromJsonAsync<JsonElement>("/api/races/active");
+        var start = $"/api/races/{races[0].GetProperty("id").GetGuid()}/start";
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync(start, null)).StatusCode);
+
+        // La clave en la URL solo se admite en el hub, donde el navegador no puede enviar cabeceras.
+        client.DefaultRequestHeaders.Authorization = null;
+        var inUrl = await client.GetAsync($"/api/races/active?access_token={ScreenKey}");
+        Assert.Equal(HttpStatusCode.Unauthorized, inUrl.StatusCode);
+    }
+
+    [Fact]
+    public async Task Los_avisos_llegan_en_orden_a_quien_los_pide()
+    {
+        await using var server = Server();
+        using var client = server.CreateClient();
+        await using var connection = Connect(server);
+        var received = new List<string>();
+        var finished = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
+        string[] names = ["PlayerJoined", "PlayerBoosted", "RaceStarted", "LeaderboardUpdated"];
+        foreach (var name in names)
+        {
+            connection.On<JsonElement>(name, _ => received.Add(name));
+        }
+        connection.On<JsonElement>("RaceFinished", notice => finished.TrySetResult(notice));
+        await connection.StartAsync();
+        await connection.InvokeAsync("WatchEvents", "principal");
+        await Act(client, new { action = "JOIN" });
+        await Act(client, new { action = "GIFT", giftId = "5655" });
+        var result = await finished.Task.WaitAsync(TimeSpan.FromSeconds(15));
+        Assert.Equal("demo_001", result.GetProperty("results")[0].GetProperty("username").GetString());
+        Assert.Equal(["PlayerJoined", "PlayerBoosted"], received.Take(2));
+        Assert.Single(received, "RaceStarted");
+        Assert.Contains("LeaderboardUpdated", received);
     }
 
     [Fact]

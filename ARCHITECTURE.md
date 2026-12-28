@@ -24,7 +24,7 @@ El simulador y TikTok comparten entrada, validación y motor.
 | `Racing.Infrastructure` | Entity Framework Core: tablas, migraciones y `SqlRaceStore` |
 | `Racing.WebApi` | Reloj, SignalR, configuración y simulador |
 
-La carpeta `Races` de `Racing.WebApi` contiene la API de carreras.
+La carpeta `Access` comprueba las claves. La carpeta `Races` de `Racing.WebApi` contiene la API de carreras.
 
 ```
 SessionHost ─> RaceJournal (cola) ─> JournalWriterService ─> IRaceStore ─> SQL Server
@@ -87,6 +87,8 @@ Se configuran en la sección `Racing:Rules` de `appsettings.json`.
 - Quien entra tarde sale desde la línea de salida, con distancia 0.
 - Un regalo acelera el coche un 30 %. Un regalo mayor alarga el impulso, no lo hace más rápido.
 - Cada punto son 0,4 s de impulso, hasta 60 s acumulados. Un diamante es un punto; la Rosa vale 10.
+- El impulso se gasta en tramos de 10 s con 2 s de descanso. Los segundos sobrantes no se pierden: siguen tras el descanso, mientras dure la carrera.
+- Un regalo cuenta aunque su aviso llegue tarde. Una salida atrasada no desconecta a quien ya volvió.
 - La velocidad nunca supera 80 m/s.
 - El ritmo de cada coche oscila un 3 %, sin favorecer a nadie de forma permanente. Esa diferencia es menor que la que aporta una Rosa.
 - Quien se desconecta conserva su coche en la carrera, pero no sale en la siguiente si no vuelve.

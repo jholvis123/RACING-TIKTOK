@@ -15,7 +15,10 @@ describe('Broadcast', () => {
     TestBed.configureTestingModule({
       imports: [Broadcast],
       providers: [
-        { provide: RaceStateSource, useValue: { snapshots$: NEVER, connected: signal(false) } },
+        {
+          provide: RaceStateSource,
+          useValue: { snapshots$: NEVER, connected: signal(false), denied: signal(false) },
+        },
       ],
     });
     const fixture = TestBed.createComponent(Broadcast);

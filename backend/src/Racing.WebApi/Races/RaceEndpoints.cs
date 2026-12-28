@@ -1,5 +1,6 @@
 using Racing.Application;
 using Racing.Domain;
+using Racing.WebApi.Access;
 
 namespace Racing.WebApi.Races;
 
@@ -9,7 +10,7 @@ public static class RaceEndpoints
 
     public static void MapRaces(this IEndpointRouteBuilder app)
     {
-        var races = app.MapGroup("/api/races");
+        var races = app.MapGroup("/api/races").RequireAuthorization(KeyAccess.Screen);
         races.MapGet("/active", (RaceQueries queries) => queries.Active());
         races.MapGet("/", History);
         races.MapGet("/{id:guid}", async (Guid id, RaceQueries queries, CancellationToken cancellation) =>
@@ -17,7 +18,7 @@ public static class RaceEndpoints
         races.MapGet("/{id:guid}/leaderboard", async (Guid id, RaceQueries queries, CancellationToken cancellation) =>
             await queries.LeaderboardAsync(id, cancellation) is { } rows ? Results.Ok(rows) : NotFound());
 
-        var admin = races.MapGroup("/{id:guid}").AddEndpointFilter<AdminKeyFilter>();
+        var admin = races.MapGroup("/{id:guid}").RequireAuthorization(KeyAccess.Admin);
         admin.MapPost("/start", (Guid id, SessionRegistry sessions) => Command(id, sessions, s => s.StartRace()));
         admin.MapPost("/finish", (Guid id, SessionRegistry sessions) => Command(id, sessions, s => s.FinishRace()));
     }

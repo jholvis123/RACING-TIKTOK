@@ -6,26 +6,33 @@ namespace Racing.WebApi.Hosting;
 /// <summary>Sección «Racing» de la configuración.</summary>
 public sealed class RacingOptions
 {
-    private const int MinAdminKeyLength = 32;
+    private const int MinKeyLength = 32;
 
     public string[] Sessions { get; init; } = [];
     public int SnapshotsPerSecond { get; init; } = 10;
 
-    /// <summary>
-    /// Clave de las operaciones administrativas. Se define fuera del repositorio; sin ella se rechazan todas.
-    /// </summary>
+    /// <summary>Permite iniciar y finalizar carreras. Sin ella se rechazan todas las órdenes.</summary>
     public string? AdminKey { get; init; }
+
+    /// <summary>Permite ver las carreras. Solo puede faltar en desarrollo, donde el acceso queda abierto.</summary>
+    public string? ScreenKey { get; init; }
+
     public RaceRules Rules { get; init; } = new();
 
-    public void EnsureValid()
+    public void EnsureValid(bool isDevelopment)
     {
         if (Sessions.Length == 0 || Sessions.Any(id => !IsSessionId(id)))
         {
             throw new InvalidOperationException("Racing:Sessions debe contener sesiones con nombres válidos.");
         }
-        if (AdminKey is { Length: > 0 and < MinAdminKeyLength })
+        if (new[] { AdminKey, ScreenKey }.Any(key => key is { Length: > 0 and < MinKeyLength }))
         {
-            throw new InvalidOperationException($"Racing:AdminKey debe tener al menos {MinAdminKeyLength} caracteres.");
+            throw new InvalidOperationException(
+                $"Racing:AdminKey y Racing:ScreenKey deben tener al menos {MinKeyLength} caracteres.");
+        }
+        if (string.IsNullOrEmpty(ScreenKey) && !isDevelopment)
+        {
+            throw new InvalidOperationException("Falta Racing:ScreenKey: sin ella cualquiera vería las carreras.");
         }
         if (SnapshotsPerSecond is < 1 or > 20)
         {

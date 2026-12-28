@@ -90,5 +90,14 @@
     </button>
   </section>
 
+  <section class="state" aria-label="Avisos del servidor">
+    <h2>Avisos del servidor</h2>
+    <ul>
+      @for (notice of notices(); track notice.id) {
+        <li>{{ notice.text }}</li>
+      }
+    </ul>
+  </section>
+
   <p class="result" [class.failed]="failed()" role="status">{{ result() }}</p>
 </main>

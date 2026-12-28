@@ -47,6 +47,34 @@ public class GiftTests
     }
 
     [Fact]
+    public void El_impulso_se_reparte_en_tramos_con_descanso_sin_perder_segundos()
+    {
+        var session = Running("ana");
+        session.Give("ana", new Gift("x", "Corona", 60, 1)); // 24 s
+        var pattern = new List<(bool Boosting, int Steps)>();
+        for (var i = 0; i < 40 / Race.StepSeconds; i++)
+        {
+            session.Step();
+            var boosting = session.Car("ana").IsBoosting;
+            if (pattern.Count == 0 || pattern[^1].Boosting != boosting) pattern.Add((boosting, 0));
+            pattern[^1] = (boosting, pattern[^1].Steps + 1);
+        }
+        Assert.Equal([(true, 200), (false, 40), (true, 200), (false, 40), (true, 80)], pattern.Take(5));
+    }
+
+    [Fact]
+    public void Una_pausa_minima_entre_regalos_no_evita_el_descanso()
+    {
+        var session = Running("ana");
+        session.Give("ana", new Gift("x", "Regalo", 24, 1)); // 9,6 s
+        session.Run(9.7);
+        session.Give("ana", TestData.Rose());
+        session.Run(1.5);
+        Assert.False(session.Car("ana").IsBoosting);
+        Assert.True(session.Car("ana").BoostSeconds > 0);
+    }
+
+    [Fact]
     public void El_mismo_suceso_no_se_procesa_dos_veces()
     {
         var session = Running("ana");

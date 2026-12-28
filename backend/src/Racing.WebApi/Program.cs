@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Racing.WebApi.Access;
 using Racing.WebApi.Hosting;
 using Racing.WebApi.Hubs;
 using Racing.WebApi.Races;
@@ -26,9 +27,11 @@ app.UseExceptionHandler(new ExceptionHandlerOptions
         (error as BadHttpRequestException)?.StatusCode ?? StatusCodes.Status500InternalServerError,
 });
 app.UseStatusCodePages();
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapGet("/health", () => Results.Ok());
 app.MapRaces();
-app.MapHub<RacingHub>("/hubs/racing");
+app.MapHub<RacingHub>(KeyAccess.HubPath).RequireAuthorization(KeyAccess.Screen);
 if (app.Environment.IsDevelopment())
 {
     app.MapSimulator();

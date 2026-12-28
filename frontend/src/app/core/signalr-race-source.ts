@@ -7,6 +7,7 @@ import {
 } from '@microsoft/signalr';
 import { Observable, share } from 'rxjs';
 
+import { ACCESS_KEY } from './access-key';
 import { RaceSnapshot } from './race-snapshot';
 import { RaceStateSource } from './race-state-source';
 import { SESSION_ID } from './session-id';
@@ -21,16 +22,24 @@ export const HUB_CONNECTION_FACTORY = new InjectionToken<() => HubConnection>(
   'HUB_CONNECTION_FACTORY',
   {
     providedIn: 'root',
-    factory: () => () =>
-      new HubConnectionBuilder()
-        .withUrl('/hubs/racing')
-        .withAutomaticReconnect({
-          nextRetryDelayInMilliseconds: ({ previousRetryCount }) => retryDelay(previousRetryCount),
-        })
-        .configureLogging(LogLevel.Warning)
-        .build(),
+    factory: () => {
+      const accessKey = inject(ACCESS_KEY);
+      return () =>
+        new HubConnectionBuilder()
+          .withUrl('/hubs/racing', { accessTokenFactory: () => accessKey })
+          .withAutomaticReconnect({
+            nextRetryDelayInMilliseconds: ({ previousRetryCount }) =>
+              retryDelay(previousRetryCount),
+          })
+          .configureLogging(LogLevel.Warning)
+          .build();
+    },
   },
 );
+
+/** SignalR no expone el código HTTP cuando falla la negociación, solo el texto. */
+const isUnauthorized = (error: unknown) =>
+  error instanceof Error && /status code '?401/i.test(error.message);
 
 /** Recibe el estado por SignalR. Tras cada reconexión pide uno completo para ponerse al día. */
 @Injectable()
@@ -39,6 +48,9 @@ export class SignalRRaceSource extends RaceStateSource {
   private readonly createConnection = inject(HUB_CONNECTION_FACTORY);
   private readonly isConnected = signal(false);
 
+  private readonly isDenied = signal(false);
+
+  override readonly denied = this.isDenied.asReadonly();
   override readonly connected = this.isConnected.asReadonly();
 
   override readonly snapshots$ = new Observable<RaceSnapshot>((subscriber) => {
@@ -53,6 +65,7 @@ export class SignalRRaceSource extends RaceStateSource {
     const watch = async () => {
       const current = await connection.invoke<RaceSnapshot>('Watch', this.sessionId);
       this.isConnected.set(!subscriber.closed);
+      this.isDenied.set(false);
       subscriber.next(current);
     };
     const open = async (attempt: number): Promise<void> => {
@@ -63,6 +76,7 @@ export class SignalRRaceSource extends RaceStateSource {
         await watch();
       } catch (error) {
         if (!subscriber.closed) {
+          this.isDenied.set(isUnauthorized(error));
           console.warn('Sin conexión con el servidor de carreras; se reintentará', error);
         }
         retry(attempt);

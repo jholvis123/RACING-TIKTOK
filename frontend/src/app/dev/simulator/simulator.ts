@@ -16,6 +16,7 @@ import {
 
 import { RaceStateSource } from '../../core/race-state-source';
 import { SESSION_ID } from '../../core/session-id';
+import { RaceNotices } from './race-notices';
 import {
   EventOutcome,
   SimulatorAction,
@@ -47,7 +48,7 @@ const OUTCOMES: Record<EventOutcome, string> = {
     LucideWifiOff,
     LucideZap,
   ],
-  providers: [SimulatorApi],
+  providers: [SimulatorApi, RaceNotices],
   templateUrl: './simulator.html',
   styleUrl: './simulator.css',
 })
@@ -62,6 +63,7 @@ export class Simulator {
   private readonly api = inject(SimulatorApi);
   private readonly source = inject(RaceStateSource);
   protected readonly connected = this.source.connected;
+  protected readonly notices = inject(RaceNotices).recent;
   protected readonly snapshot = toSignal(this.source.snapshots$);
   protected readonly leaders = computed(() => this.snapshot()?.racers.slice(0, 5) ?? []);
 

@@ -33,6 +33,29 @@ public class SessionTests
     }
 
     [Fact]
+    public void Un_aviso_de_salida_atrasado_no_desconecta_a_quien_ya_volvio()
+    {
+        var session = TestData.Session();
+        var now = DateTimeOffset.UnixEpoch;
+        session.Handle(TestData.Event(LiveEventType.Join, "ana") with { Timestamp = now.AddSeconds(9) });
+        var late = TestData.Event(LiveEventType.Leave, "ana") with { Timestamp = now.AddSeconds(5) };
+        Assert.Equal(EventOutcome.Ignored, session.Handle(late));
+        Assert.True(session.Car("ana").Player.IsConnected);
+    }
+
+    [Fact]
+    public void Un_regalo_atrasado_cuenta_pero_no_reconecta_a_quien_se_fue()
+    {
+        var session = TestData.Session();
+        var now = DateTimeOffset.UnixEpoch;
+        session.Join("ana");
+        session.Handle(TestData.Event(LiveEventType.Leave, "ana") with { Timestamp = now.AddSeconds(9) });
+        session.Handle(TestData.Event(LiveEventType.Gift, "ana", TestData.Rose()) with { Timestamp = now.AddSeconds(5) });
+        Assert.False(session.Car("ana").Player.IsConnected);
+        Assert.Equal(4, session.Car("ana").BoostSeconds, 6);
+    }
+
+    [Fact]
     public void Quien_sigue_desconectado_no_ocupa_plaza_en_la_siguiente_carrera()
     {
         var session = TestData.Session();

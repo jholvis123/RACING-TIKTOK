@@ -64,7 +64,7 @@ internal static class SnapshotMapper
             (int)racer.Distance,
             racer.Position,
             StatusOf(racer, race),
-            race == RaceStatus.Running && racer.BoostSeconds > 0,
+            racer.IsBoosting,
             finished ? raceSeconds : null);
     }
 

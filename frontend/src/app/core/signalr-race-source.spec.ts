@@ -66,6 +66,17 @@ describe('SignalRRaceSource', () => {
     expect(source.connected()).toBe(true);
   });
 
+  it('distingue una clave rechazada de una caída', async () => {
+    connection.start.mockRejectedValueOnce(
+      new Error("Failed to complete negotiation: Status code '401'"),
+    );
+    subscribe();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(source.denied()).toBe(true);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(source.denied()).toBe(false);
+  });
+
   it('tras reconectar se suscribe de nuevo y recupera el estado', async () => {
     subscribe();
     await vi.advanceTimersByTimeAsync(0);
