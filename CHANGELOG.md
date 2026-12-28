@@ -1,5 +1,12 @@
 # Cambios
 
+## Fase 3: motor y simulador
+
+- Motor de carrera autoritativo en .NET 10, con sesiones independientes y reglas configurables.
+- Simulador de espectadores, regalos, rachas, comentarios y desconexiones, solo en desarrollo.
+- La pantalla recibe el estado por SignalR y se reconecta sola.
+- Se retira la carrera de demostración del navegador, con sus parámetros `players` y `skip`: el simulador la sustituye.
+
 ## Nuevo aspecto visual
 
 - Coche rediseñado: pasos de rueda reales, zaga completa, alerón, franjas y reflejos del cielo.

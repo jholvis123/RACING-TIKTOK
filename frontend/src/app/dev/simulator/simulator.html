@@ -1,0 +1,94 @@
+<main class="panel">
+  <header>
+    <h1>Simulador</h1>
+    <label>
+      Sesión
+      <select #session (change)="openSession(session.value)">
+        @for (id of catalog().sessions; track id) {
+          <option [value]="id" [selected]="id === sessionId">{{ id }}</option>
+        }
+      </select>
+    </label>
+    <a [href]="'/?sesion=' + sessionId" target="_blank" rel="noopener">Abrir pantalla del LIVE</a>
+  </header>
+
+  <section class="state" aria-label="Estado de la carrera">
+    @if (snapshot(); as race) {
+      <p>
+        <strong>{{ race.raceName }}</strong> · {{ race.status }} ·
+        {{ race.remainingSeconds.toFixed(0) }} s · {{ race.racers.length }} coches
+      </p>
+      <ol>
+        @for (racer of leaders(); track racer.id) {
+          <li>
+            {{ racer.username }}: {{ racer.distance.toFixed(0) }} m{{
+              racer.boosting ? ', con impulso' : ''
+            }}{{ racer.status === 'DISCONNECTED' ? ', desconectado' : '' }}
+          </li>
+        }
+      </ol>
+    }
+    @if (!connected()) {
+      <p>Sin conexión con el backend. Inícialo con <code>dotnet run</code>.</p>
+    }
+  </section>
+
+  <section>
+    <h2>Espectadores</h2>
+    @for (count of joinCounts; track count) {
+      <button type="button" (click)="run('JOIN', count)">
+        <svg lucideUserPlus></svg>Añadir {{ count }}
+      </button>
+    }
+    <button type="button" (click)="run('JOIN_AGAIN')">
+      <svg lucideCopy></svg>Entrada repetida
+    </button>
+    <button type="button" (click)="run('LEAVE')"><svg lucideWifiOff></svg>Desconectar uno</button>
+    <button type="button" (click)="run('RECONNECT')"><svg lucideWifi></svg>Reconectar uno</button>
+  </section>
+
+  <section>
+    <h2>Regalos</h2>
+    @for (gift of catalog().gifts; track gift.id) {
+      <button type="button" (click)="run('GIFT', 1, gift.id)">
+        <svg lucideGift></svg>{{ gift.name }} ({{ gift.diamonds }})
+      </button>
+    }
+    @if (catalog().gifts[0]; as first) {
+      <button type="button" (click)="run('STREAK', 5, first.id)">
+        <svg lucideZap></svg>Racha de 5: {{ first.name }}
+      </button>
+    }
+    <button type="button" (click)="run('REPEAT_LAST')">
+      <svg lucideCopy></svg>Reenviar último suceso
+    </button>
+  </section>
+
+  <section>
+    <h2>Otros sucesos</h2>
+    <button type="button" (click)="run('FOLLOW')"><svg lucideHeart></svg>Nuevo seguidor</button>
+    <button type="button" (click)="run('COMMENT')">
+      <svg lucideMessageCircle></svg>Comentario
+    </button>
+    <button
+      type="button"
+      [attr.aria-pressed]="auto()"
+      (click)="run(auto() ? 'AUTO_OFF' : 'AUTO_ON')"
+    >
+      <svg lucideZap></svg>Actividad automática: {{ auto() ? 'sí' : 'no' }}
+    </button>
+  </section>
+
+  <section>
+    <h2>Carrera</h2>
+    <button type="button" (click)="run('START_RACE')"><svg lucidePlay></svg>Iniciar carrera</button>
+    <button type="button" (click)="run('FINISH_RACE')">
+      <svg lucideFlag></svg>Finalizar carrera
+    </button>
+    <button type="button" (click)="run('RESET_SESSION')">
+      <svg lucideRotateCcw></svg>Reiniciar sesión
+    </button>
+  </section>
+
+  <p class="result" [class.failed]="failed()" role="status">{{ result() }}</p>
+</main>

@@ -1,6 +1,7 @@
 import {
   afterNextRender,
   Component,
+  computed,
   DestroyRef,
   ElementRef,
   inject,
@@ -24,10 +25,11 @@ import { RaceHud } from './hud/race-hud';
 })
 export class Broadcast {
   protected readonly snapshot = signal<RaceSnapshot | null>(null);
-  protected readonly message = signal<string | null>('Esperando la próxima carrera');
+  protected readonly message = computed(() => this.problem() ?? this.statusMessage());
 
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly source = inject(RaceStateSource);
+  private readonly problem = signal<string | null>(null);
   private readonly destroyRef = inject(DestroyRef);
   private renderer: RaceRenderer | null = null;
 
@@ -42,7 +44,7 @@ export class Broadcast {
       renderer = new RaceRenderer(canvas, parseRenderOptions(globalThis.location.search));
     } catch (error) {
       console.error('No se pudo iniciar la escena 3D', error);
-      this.message.set('Este navegador no puede mostrar la carrera en 3D');
+      this.problem.set('Este navegador no puede mostrar la carrera en 3D');
       return;
     }
     this.renderer = renderer;
@@ -57,7 +59,7 @@ export class Broadcast {
       next: (snapshot) => this.receive(renderer, snapshot),
       error: (error: unknown) => {
         console.error('Se interrumpió la recepción del estado de carrera', error);
-        this.message.set('Conexión interrumpida');
+        this.problem.set('Conexión interrumpida');
       },
     });
     this.destroyRef.onDestroy(() => {
@@ -67,9 +69,16 @@ export class Broadcast {
     });
   }
 
+  private statusMessage(): string | null {
+    const snapshot = this.snapshot();
+    if (!this.source.connected()) {
+      return snapshot ? 'Recuperando la conexión' : 'Conectando con la carrera';
+    }
+    return snapshot?.racers.length ? null : 'Esperando a los primeros corredores';
+  }
+
   private receive(renderer: RaceRenderer, snapshot: RaceSnapshot): void {
     renderer.push(snapshot);
     this.snapshot.set(snapshot);
-    this.message.set(snapshot.racers.length === 0 ? 'Esperando la próxima carrera' : null);
   }
 }

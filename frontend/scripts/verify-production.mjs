@@ -1,9 +1,9 @@
-// Comprueba que el paquete de producción no contiene los datos de demostración.
+// Comprueba que el paquete de producción no contiene el simulador.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const DIST = 'dist/frontend/browser';
-const FORBIDDEN = ['dev-player-', 'demo_'];
+const FORBIDDEN = ['api/dev', 'JOIN_AGAIN'];
 
 const bundles = readdirSync(DIST, { recursive: true }).filter((file) => file.endsWith('.js'));
 if (bundles.length === 0) {
@@ -14,7 +14,7 @@ const leaks = bundles.flatMap((file) => {
   return FORBIDDEN.filter((mark) => code.includes(mark)).map((mark) => `${file}: ${mark}`);
 });
 if (leaks.length > 0) {
-  console.error('Datos de desarrollo en producción:\n' + leaks.join('\n'));
+  console.error('Código de desarrollo en producción:\n' + leaks.join('\n'));
   process.exit(1);
 }
-console.log(`Correcto: ${bundles.length} paquetes sin datos de desarrollo.`);
+console.log(`Correcto: ${bundles.length} paquetes sin código de desarrollo.`);

@@ -1,0 +1,43 @@
+# API del backend
+
+Dirección en desarrollo: `http://localhost:5080`. Las enumeraciones viajan en mayúsculas (`RACE_FULL`). Los errores usan el formato estándar *problem details*.
+
+| Método y ruta | Entorno | Uso |
+|---|---|---|
+| `GET /health` | Todos | Indica que el servicio responde |
+| `/hubs/racing` | Todos | Estado de la carrera, ver [SignalR](SIGNALR_EVENTS.md) |
+| `GET /api/dev/simulator` | Desarrollo | Sesiones y regalos de ejemplo |
+| `POST /api/dev/sessions/{sesión}/actions` | Desarrollo | Ejecuta una acción del simulador |
+
+Fuera de desarrollo, las rutas `/api/dev` no existen y devuelven 404.
+
+## Acciones del simulador
+
+```json
+{ "action": "GIFT", "count": 1, "giftId": "5655" }
+```
+
+`count` va de 1 a 200 (predeterminado: 1). `giftId` solo se usa con regalos.
+
+| Acción | Efecto |
+|---|---|
+| `JOIN` | Entran `count` espectadores nuevos |
+| `JOIN_AGAIN` | Repite la entrada de alguien presente |
+| `FOLLOW`, `COMMENT` | Un seguidor o un comentario |
+| `GIFT` | Un regalo suelto de `count` unidades |
+| `STREAK` | Una racha de `count` avisos |
+| `LEAVE`, `RECONNECT` | Desconecta o reconecta a alguien |
+| `REPEAT_LAST` | Reenvía el último suceso; debe ignorarse |
+| `START_RACE`, `FINISH_RACE`, `RESET_SESSION` | Control de la carrera |
+| `AUTO_ON`, `AUTO_OFF` | Actividad espontánea cada segundo |
+
+La respuesta indica qué hizo el motor: `{ "sent": 5, "outcomes": { "ACCEPTED": 5 }, "auto": false }`.
+
+| Resultado | Significado |
+|---|---|
+| `ACCEPTED` | Procesado |
+| `DUPLICATE` | Ya se había procesado |
+| `RACE_FULL` | Sin plaza en esta carrera |
+| `IGNORED` | Sin efecto |
+
+Una orden imposible, como finalizar una carrera que no ha empezado, devuelve 409.

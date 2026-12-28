@@ -1,9 +1,11 @@
+import { Signal } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { RaceSnapshot } from './race-snapshot';
 
-/** Origen del estado de carrera. SignalR implementará esta misma clase en la Fase 6. */
+/** Origen del estado de carrera, independiente del transporte. */
 export abstract class RaceStateSource {
   /** La conexión vive mientras haya suscriptores. */
   abstract readonly snapshots$: Observable<RaceSnapshot>;
+  abstract readonly connected: Signal<boolean>;
 }

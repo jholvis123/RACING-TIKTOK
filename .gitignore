@@ -20,3 +20,5 @@ __pycache__/
 # Registros y temporales
 *.log
 tmp/
+bin/
+obj/

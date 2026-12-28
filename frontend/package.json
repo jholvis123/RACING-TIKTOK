@@ -7,6 +7,8 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
+    "track:export": "node scripts/export-track.mjs",
+    "track:check": "node scripts/export-track.mjs --check",
     "verify:prod": "node scripts/verify-production.mjs",
     "format:check": "prettier --check \"src/**/*.{ts,html,css}\""
   },
@@ -19,6 +21,7 @@
     "@angular/platform-browser": "^21.2.0",
     "@angular/router": "^21.2.0",
     "@lucide/angular": "^1.96.0",
+    "@microsoft/signalr": "^10.0.11",
     "rxjs": "~7.8.0",
     "three": "^0.188.0",
     "tslib": "^2.3.0"
@@ -28,6 +31,7 @@
     "@angular/cli": "^21.2.34",
     "@angular/compiler-cli": "^21.2.0",
     "@types/three": "^0.188.0",
+    "esbuild": "^0.28.1",
     "jsdom": "^28.0.0",
     "prettier": "^3.8.1",
     "typescript": "~5.9.2",

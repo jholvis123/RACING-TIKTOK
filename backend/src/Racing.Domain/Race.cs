@@ -1,0 +1,163 @@
+namespace Racing.Domain;
+
+public enum RaceStatus
+{
+    Waiting,
+    Countdown,
+    Running,
+    Finished,
+    Cancelled,
+}
+
+public sealed record RaceStanding(string PlayerId, string Username, int Position, double Distance);
+
+public sealed record RaceResult(Guid RaceId, string RaceName, IReadOnlyList<RaceStanding> Standings);
+
+/// <summary>
+/// Una carrera. Gana quien recorre más distancia en el tiempo fijado. Avanza en pasos de
+/// duración fija, así que los mismos sucesos en los mismos pasos dan siempre el mismo resultado.
+/// </summary>
+public sealed class Race
+{
+    public const double StepSeconds = 0.05;
+
+    private readonly RaceRules rules;
+    private readonly SpeedProfile track;
+    private readonly Dictionary<string, RacePlayer> byId = [];
+    private List<RacePlayer> ranking = [];
+    private long phaseSteps;
+
+    public Race(Guid id, int number, RaceRules rules, SpeedProfile track)
+    {
+        Id = id;
+        Number = number;
+        this.rules = rules;
+        this.track = track;
+    }
+
+    public Guid Id { get; }
+    public int Number { get; }
+    public string Name => $"Gran Premio {Number}";
+    public RaceStatus Status { get; private set; } = RaceStatus.Waiting;
+
+    /// <summary>Existe solo cuando la carrera ha terminado.</summary>
+    public RaceResult? Result { get; private set; }
+
+    /// <summary>Participantes del primero al último.</summary>
+    public IReadOnlyList<RacePlayer> Ranking => ranking;
+
+    public bool IsFull => ranking.Count >= rules.MaxRacers;
+    public bool AcceptsRacers => Status is RaceStatus.Waiting or RaceStatus.Countdown or RaceStatus.Running;
+
+    public double RemainingSeconds => Math.Max(0, PhaseDuration - phaseSteps * StepSeconds);
+    public bool PhaseIsOver => Status != RaceStatus.Waiting && phaseSteps >= Math.Round(PhaseDuration / StepSeconds);
+
+    private double PhaseDuration => Status switch
+    {
+        RaceStatus.Countdown => rules.CountdownSeconds,
+        RaceStatus.Running => rules.RaceSeconds,
+        RaceStatus.Finished => rules.ResultsSeconds,
+        _ => 0,
+    };
+
+    public RacePlayer? Find(string playerId) => byId.GetValueOrDefault(playerId);
+
+    /// <summary>
+    /// Da un coche al espectador, también con la carrera en marcha: sale de la línea de salida con
+    /// distancia 0. Si ya tenía uno, lo conserva.
+    /// </summary>
+    public RacePlayer Join(Player player)
+    {
+        if (byId.TryGetValue(player.Id, out var existing))
+        {
+            return existing;
+        }
+        if (!AcceptsRacers || IsFull)
+        {
+            throw new InvalidOperationException("La carrera no admite más participantes.");
+        }
+        var racer = new RacePlayer(player, ranking.Count, Number);
+        racer.AddBoost(player.SavedBoostSeconds, rules);
+        player.SavedBoostSeconds = 0;
+        byId.Add(player.Id, racer);
+        ranking.Add(racer);
+        racer.Position = ranking.Count;
+        return racer;
+    }
+
+    public void Start()
+    {
+        if (Status != RaceStatus.Waiting)
+        {
+            throw new InvalidOperationException("La carrera ya ha comenzado.");
+        }
+        Enter(RaceStatus.Countdown);
+    }
+
+    /// <summary>Cierra la carrera y fija el resultado, a su hora o antes por orden del administrador.</summary>
+    public void Finish()
+    {
+        if (Status != RaceStatus.Running)
+        {
+            throw new InvalidOperationException("Solo se puede finalizar una carrera en marcha.");
+        }
+        Rank();
+        Result = new RaceResult(
+            Id,
+            Name,
+            [.. ranking.Select(r => new RaceStanding(r.Player.Id, r.Player.Username, r.Position, r.Distance))]);
+        Enter(RaceStatus.Finished);
+    }
+
+    public void Cancel()
+    {
+        if (Status != RaceStatus.Finished)
+        {
+            Enter(RaceStatus.Cancelled);
+        }
+    }
+
+    /// <summary>Avanza un paso de <see cref="StepSeconds"/>.</summary>
+    public void Step()
+    {
+        if (Status is RaceStatus.Waiting or RaceStatus.Cancelled)
+        {
+            return;
+        }
+        phaseSteps++;
+        if (Status == RaceStatus.Running)
+        {
+            var seconds = phaseSteps * StepSeconds;
+            ranking.ForEach(r => r.Drive(seconds, StepSeconds, rules, track));
+            Rank();
+        }
+        else if (Status == RaceStatus.Finished)
+        {
+            ranking.ForEach(r => r.CoastToStop(StepSeconds, rules));
+        }
+
+        if (PhaseIsOver && Status == RaceStatus.Countdown)
+        {
+            Enter(RaceStatus.Running);
+        }
+        else if (PhaseIsOver && Status == RaceStatus.Running)
+        {
+            Finish();
+        }
+    }
+
+    private void Enter(RaceStatus status)
+    {
+        Status = status;
+        phaseSteps = 0;
+    }
+
+    private void Rank()
+    {
+        ranking = [.. ranking.OrderByDescending(r => r.Distance).ThenBy(r => r.JoinOrder)];
+        for (var i = 0; i < ranking.Count; i++)
+        {
+            ranking[i].Position = i + 1;
+        }
+    }
+}

@@ -1,0 +1,34 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Racing.WebApi.Hosting;
+using Racing.WebApi.Hubs;
+using Racing.WebApi.Simulator;
+
+var builder = WebApplication.CreateBuilder(args);
+var enums = new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseUpper, allowIntegerValues: false);
+
+builder.Services.AddRacing(builder.Configuration);
+builder.Services.AddProblemDetails();
+builder.Services.ConfigureHttpJsonOptions(json => json.SerializerOptions.Converters.Add(enums));
+builder.Services
+    .AddSignalR(options => options.MaximumReceiveMessageSize = 1024)
+    .AddJsonProtocol(json => json.PayloadSerializerOptions.Converters.Add(enums));
+if (builder.Environment.IsDevelopment())
+{
+    builder.Services.AddSimulator();
+}
+
+var app = builder.Build();
+app.UseExceptionHandler(new ExceptionHandlerOptions
+{
+    StatusCodeSelector = error =>
+        (error as BadHttpRequestException)?.StatusCode ?? StatusCodes.Status500InternalServerError,
+});
+app.UseStatusCodePages();
+app.MapGet("/health", () => Results.Ok());
+app.MapHub<RacingHub>("/hubs/racing");
+if (app.Environment.IsDevelopment())
+{
+    app.MapSimulator();
+}
+app.Run();
