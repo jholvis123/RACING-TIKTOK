@@ -2,24 +2,27 @@
 
 ## Automáticas
 
-- `dotnet test`: 37 pruebas de duración, clasificación, determinismo, regalos, rachas, duplicados, reconexión, aislamiento entre sesiones, validación, SignalR y ausencia del simulador en producción.
-- `npm test -- --watch=false`: 63 pruebas de HUD, conexión, etiquetas, trazado, interpolación, carriles, cámara, escena, coche, turbo, shaders, liberación de recursos y bucle.
+- `dotnet test`: 38 pruebas de duración, clasificación, determinismo, regalos, rachas, duplicados, reconexión, aislamiento entre sesiones, validación, SignalR y ausencia del simulador en producción.
+- `npm test -- --watch=false`: 64 pruebas de HUD, conexión, etiquetas, trazado, interpolación, carriles, cámara, escena, coche, turbo, shaders, liberación de recursos y bucle.
 
 ## Simulador (Fase 3)
 
 Recorrido manual con backend, panel y pantalla en Chromium: entradas, regalos, racha, duplicado, desconexión, reconexión, control de carrera y caída del servidor. La pantalla avisa y se recupera sola.
 
+Una carrera completa en tiempo real con 30 coches y actividad automática duró 10 + 180 + 12 s, dio paso a la siguiente, no superó 80 m/s y mantuvo la clasificación coherente.
+
 Carga del servidor, con una pantalla conectada y 20 regalos por segundo (contenedor Linux, 4 núcleos):
 
 | Jugadores | Envíos/s | Red | Regalo procesado (p95) | CPU (de un núcleo) |
 |---|---|---|---|---|
+| 1 | 10 | 11 kB/s | 2,5 ms | 19,2 % |
 | 10 | 10 | 26 kB/s | 2,1 ms | 3,0 % |
 | 25 | 10 | 52 kB/s | 2,0 ms | 3,0 % |
 | 50 | 10 | 95 kB/s | 2,1 ms | 2,4 % |
 | 100 | 10 | 181 kB/s | 1,9 ms | 2,4 % |
 | 200 | 10 | 355 kB/s | 1,8 ms | 2,6 % |
 
-Son mediciones de 5 s y solo del servidor; no sustituyen las pruebas de carga y resistencia de la Fase 9.
+La primera fila es la primera medición tras arrancar el servidor; no se ha investigado su CPU más alta. Son mediciones de 5 s y solo del servidor; no sustituyen las pruebas de carga y resistencia de la Fase 9.
 
 ## HUD
 

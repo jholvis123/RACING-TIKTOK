@@ -67,6 +67,19 @@ public class GiftTests
     }
 
     [Fact]
+    public void Una_racha_ocupa_una_sola_entrada_con_el_total()
+    {
+        var session = Running("ana");
+        session.Give("ana", TestData.Rose(1, "r1"));
+        var id = session.Feed.Last().Id;
+        session.Handle(TestData.Event(LiveEventType.Follow, "ana"));
+        for (var total = 2; total <= 5; total++) session.Give("ana", TestData.Rose(total, "r1"));
+        var entry = Assert.Single(session.Feed, e => e.Type == LiveEventType.Gift);
+        Assert.Equal((id, 5), (entry.Id, entry.GiftCount));
+        Assert.Same(entry, session.Feed.Last());
+    }
+
+    [Fact]
     public void Dos_rachas_y_dos_personas_no_se_mezclan()
     {
         var session = Running("ana", "luis");

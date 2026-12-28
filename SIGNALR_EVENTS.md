@@ -11,4 +11,6 @@ El contrato está en `frontend/src/app/core/race-snapshot.ts` y en `backend/src/
 
 Cada envío contiene el estado completo, así que perder uno no importa. Tras reconectar, el cliente llama de nuevo a `Watch`.
 
+Una racha de regalos es un solo suceso: conserva su `id` y su `count` crece.
+
 Los avisos sueltos (`PlayerJoined`, `PlayerBoosted`…) y el control de acceso se abordarán en la Fase 6.

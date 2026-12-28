@@ -1,7 +1,14 @@
 namespace Racing.Domain;
 
 /// <summary>Suceso apto para mostrarse en pantalla. No incluye el texto de los comentarios.</summary>
-public sealed record FeedEntry(long Id, LiveEventType Type, string Username, string? GiftName, int GiftCount);
+/// <param name="Streak">Identifica la racha; sus avisos comparten una sola entrada con el total.</param>
+public sealed record FeedEntry(
+    long Id,
+    LiveEventType Type,
+    string Username,
+    string? GiftName,
+    int GiftCount,
+    string? Streak = null);
 
 /// <summary>
 /// Un LIVE: sus espectadores y sus carreras, una tras otra. Las sesiones no comparten estado.
@@ -23,7 +30,7 @@ public sealed class LiveSession
     private readonly Dictionary<string, Player> players = [];
     private readonly RecentKeys<bool> processedEvents = new(RememberedEvents);
     private readonly RecentKeys<int> streakUnits = new(RememberedEvents);
-    private readonly Queue<FeedEntry> feed = new();
+    private readonly List<FeedEntry> feed = [];
     private readonly Queue<RaceResult> history = new();
     private long activity;
     private long feedEntries;
@@ -192,28 +199,37 @@ public sealed class LiveSession
         {
             player.SavedBoostSeconds = Math.Min(rules.MaxBoostSeconds, player.SavedBoostSeconds + seconds);
         }
-        return Announce(LiveEventType.Gift, player, gift);
+        return Announce(LiveEventType.Gift, player, gift, StreakKey(liveEvent, gift));
     }
 
     /// <summary>Cada aviso de una racha trae el total: solo cuentan las unidades aún no vistas.</summary>
     private int NewUnits(LiveEvent liveEvent, Gift gift)
     {
-        if (gift.StreakId is null)
+        if (StreakKey(liveEvent, gift) is not { } key)
         {
             return gift.Count;
         }
-        var key = $"{liveEvent.Provider}:{liveEvent.UserId}:{gift.Id}:{gift.StreakId}";
         streakUnits.TryGet(key, out var seen);
         streakUnits.Set(key, Math.Max(seen, gift.Count));
         return gift.Count - seen;
     }
 
-    private EventOutcome Announce(LiveEventType type, Player player, Gift? gift = null)
+    private static string? StreakKey(LiveEvent liveEvent, Gift gift) => gift.StreakId is null
+        ? null
+        : $"{liveEvent.Provider}:{liveEvent.UserId}:{gift.Id}:{gift.StreakId}";
+
+    private EventOutcome Announce(LiveEventType type, Player player, Gift? gift = null, string? streak = null)
     {
-        feed.Enqueue(new FeedEntry(++feedEntries, type, player.Username, gift?.Name, gift?.Count ?? 0));
+        var previous = streak is null ? -1 : feed.FindIndex(e => e.Streak == streak);
+        var id = previous < 0 ? ++feedEntries : feed[previous].Id;
+        if (previous >= 0)
+        {
+            feed.RemoveAt(previous);
+        }
+        feed.Add(new FeedEntry(id, type, player.Username, gift?.Name, gift?.Count ?? 0, streak));
         if (feed.Count > FeedSize)
         {
-            feed.Dequeue();
+            feed.RemoveAt(0);
         }
         return EventOutcome.Accepted;
     }
