@@ -6,6 +6,7 @@ TikTokLive no es oficial. Se usa sin sesión iniciada, sin proxies y sin resolve
 import logging
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -26,6 +27,7 @@ from TikTokLive.events import (
     GiftEvent,
     JoinEvent,
     LikeEvent,
+    RoomUserSeqEvent,
 )
 
 from .events import EventType, Gift, LiveEvent
@@ -37,14 +39,22 @@ _MEMBER_JOINED = 1
 _MILLISECONDS_FROM = 10**11
 _MAX_RATE_LIMIT_WAIT = 3600.0
 _MAX_LIKES = 10_000
+_PRESENCE_INTERVAL = 5.0
+"""Segundos entre avisos de que la misma persona sigue ahí."""
 
 log = logging.getLogger(__name__)
 
 
 class TikTokSource:
-    def __init__(self, username: str, sign_api_key: str | None = None) -> None:
+    def __init__(
+        self,
+        username: str,
+        sign_api_key: str | None = None,
+        on_viewers: Callable[[int], None] = lambda _: None,
+    ) -> None:
         self._username = username
         self._sign_api_key = sign_api_key
+        self._on_viewers = on_viewers
 
     async def run(
         self,
@@ -56,6 +66,8 @@ class TikTokSource:
         client = TikTokLiveClient(unique_id=self._username)
         _verify_signer_certificate(client, self._sign_api_key)
         _listen(client, emit, on_connected)
+        audience = AudienceReader(emit, self._on_viewers)
+        client.add_listener(RoomUserSeqEvent, audience.handle)
         try:
             await (await client.start(process_connect_events=resuming))
         except Exception as error:
@@ -63,6 +75,43 @@ class TikTokSource:
         finally:
             await client.disconnect()
             await client.web.close()
+
+
+class AudienceReader:
+    """Aviso periódico de TikTok: cuánta gente hay y quiénes son los más destacados.
+
+    Es lo único que nombra a personas que ya estaban en el LIVE y no han hecho nada.
+    """
+
+    def __init__(
+        self, emit: Callable[[LiveEvent], None], on_viewers: Callable[[int], None]
+    ) -> None:
+        self._emit = emit
+        self._on_viewers = on_viewers
+        self._announced: dict[int, float] = {}
+
+    async def handle(self, event: RoomUserSeqEvent) -> None:
+        try:
+            self._read(event)
+        except Exception:
+            log.exception("No se pudo interpretar el aviso de público")
+
+    def _read(self, event: RoomUserSeqEvent) -> None:
+        now = time.monotonic()
+        self._announced = {
+            user_id: at for user_id, at in self._announced.items() if now - at < _PRESENCE_INTERVAL
+        }
+        for entry in (*event.ranks, *event.seats):
+            user = entry.user
+            if not user or not user.id or user.id in self._announced:
+                continue
+            present = _normalize(event, EventType.JOIN, user=user)
+            if present:
+                self._announced[user.id] = now
+                self._emit(replace(present, event_id=f"{present.event_id}-{user.id}"))
+        # Un cero con gente en la lista es un dato que falta: vaciaría la pista por error.
+        if event.total > 0 or not event.ranks:
+            self._on_viewers(event.total)
 
 
 def _verify_signer_certificate(client: TikTokLiveClient, api_key: str | None) -> None:
@@ -149,9 +198,13 @@ def normalize_gift(event: GiftEvent) -> LiveEvent | None:
 
 
 def _normalize(
-    event: Any, event_type: EventType, gift: Gift | None = None, likes: int = 0
+    event: Any,
+    event_type: EventType,
+    gift: Gift | None = None,
+    likes: int = 0,
+    user: Any = None,
 ) -> LiveEvent | None:
-    user, common = event.user, event.common
+    user, common = user or event.user, event.common
     if not user or not user.id or not common or not common.msg_id:
         # Sin identificadores no se puede atribuir ni saber si está repetido.
         log.warning("Suceso %s descartado: faltan identificadores", event_type)

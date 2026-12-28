@@ -25,7 +25,9 @@ public sealed class Race
     private readonly RaceRules rules;
     private readonly SpeedProfile track;
     private readonly Dictionary<PlayerId, RacePlayer> byId = [];
+    private readonly Dictionary<PlayerId, RacePlayer> retired = [];
     private List<RacePlayer> ranking = [];
+    private int joined;
     private long phaseSteps;
 
     public Race(Guid id, int number, RaceRules rules, SpeedProfile track)
@@ -70,7 +72,7 @@ public sealed class Race
 
     /// <summary>
     /// Da un coche al espectador, también con la carrera en marcha: sale de la línea de salida con
-    /// distancia 0. Si ya tenía uno, lo conserva.
+    /// distancia 0. Si ya tenía uno, lo conserva, aunque se hubiera retirado.
     /// </summary>
     public RacePlayer Join(Player player)
     {
@@ -82,17 +84,30 @@ public sealed class Race
         {
             throw new InvalidOperationException("La carrera no admite más participantes.");
         }
-        var racer = new RacePlayer(player, ranking.Count, Number);
+        var racer = retired.Remove(player.Id, out var returning)
+            ? returning
+            : new RacePlayer(player, joined++, Number);
         racer.AddBoost(player.SavedBoostSeconds, rules);
-        racer.Diamonds = player.SavedDiamonds;
-        racer.IsGold = player.SavedGold;
+        racer.Diamonds += player.SavedDiamonds;
+        racer.IsGold |= player.SavedGold;
         player.SavedBoostSeconds = 0;
         player.SavedDiamonds = 0;
         player.SavedGold = false;
         byId.Add(player.Id, racer);
         ranking.Add(racer);
-        racer.Position = ranking.Count;
+        Rank();
         return racer;
+    }
+
+    /// <summary>Retira el coche de quien ya no está. Si vuelve, lo recupera como lo dejó.</summary>
+    internal void Retire(PlayerId playerId)
+    {
+        if (AcceptsRacers && byId.Remove(playerId, out var racer))
+        {
+            retired.Add(playerId, racer);
+            ranking.Remove(racer);
+            Rank();
+        }
     }
 
     public void Start()

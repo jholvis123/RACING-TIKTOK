@@ -28,6 +28,12 @@ class EventSender:
         self._url = f"/api/sessions/{session_id}/events"
         self._pending: deque[LiveEvent] = deque()
         self._dropped = 0
+        self._audience_url = f"/api/sessions/{session_id}/audience"
+        self._viewers: int | None = None
+
+    def set_viewers(self, viewers: int) -> None:
+        """Espectadores actuales. Solo importa el último dato: si no llega, no se reintenta."""
+        self._viewers = viewers
 
     def add(self, event: LiveEvent) -> None:
         # Con el servidor caído mucho tiempo se descarta lo prescindible, nunca un regalo.
@@ -39,6 +45,7 @@ class EventSender:
     async def run(self) -> None:
         while True:
             await self.flush()
+            await self._send_viewers()
             await asyncio.sleep(SEND_INTERVAL)
 
     async def flush(self) -> None:
@@ -51,6 +58,19 @@ class EventSender:
         if self._dropped:
             log.error("Se descartaron %d sucesos con el servidor caído", self._dropped)
             self._dropped = 0
+
+    async def _send_viewers(self) -> None:
+        if self._viewers is None:
+            return
+        body = {"viewers": self._viewers}
+        self._viewers = None
+        try:
+            response = await self._client.put(self._audience_url, json=body)
+        except httpx.TransportError as error:
+            log.warning("No se envió el número de espectadores: %s", error)
+            return
+        if response.is_error:
+            log.warning("Número de espectadores rechazado: código %d", response.status_code)
 
     async def _send(self, batch: list[LiveEvent]) -> None:
         attempt = 0

@@ -11,6 +11,7 @@ public enum RacerStatus
 }
 
 /// <summary>Estado completo de una carrera en un instante. Con uno solo, un cliente se pone al día.</summary>
+/// <param name="Viewers">Espectadores del LIVE según el proveedor; nulo si no hay un dato reciente.</param>
 public sealed record RaceSnapshot(
     Guid RaceId,
     string RaceName,
@@ -19,7 +20,8 @@ public sealed record RaceSnapshot(
     double RemainingSeconds,
     IReadOnlyList<RacerDto> Racers,
     IReadOnlyList<FeedEntryDto> RecentEvents,
-    InteractionDto Interaction);
+    InteractionDto Interaction,
+    int? Viewers = null);
 
 /// <summary>Lo que el público puede lograr ahora mismo.</summary>
 /// <param name="CrowdBoost">Todos tienen impulso porque el público alcanzó la meta de likes.</param>
@@ -81,8 +83,8 @@ internal static class SnapshotMapper
     }
 
     private static InteractionDto ToInteraction(LiveSession session, RaceRules rules) => new(
-        Math.Min(session.CrowdLikes, rules.CrowdLikeGoal),
-        rules.CrowdLikeGoal,
+        Math.Min(session.CrowdLikes, session.CrowdLikeGoal),
+        session.CrowdLikeGoal,
         session.IsCrowdBoosting,
         session.Race.IsFinalSprint,
         session.Spotlight is { } spotlight ? new SpotlightDto(spotlight.PlayerId.ToString(), spotlight.Tier) : null,

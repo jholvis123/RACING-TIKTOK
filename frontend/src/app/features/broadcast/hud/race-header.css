@@ -65,3 +65,29 @@
 .urgent .icon {
   color: inherit;
 }
+
+.audience {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 0.3cqw 1.4cqw;
+  margin: 0;
+  font-size: 3.4cqw;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.audience dt {
+  display: flex;
+}
+
+.audience dd {
+  margin: 0;
+}
+
+.small {
+  width: 3.8cqw;
+  height: 3.8cqw;
+  color: var(--hud-accent);
+}

@@ -19,10 +19,12 @@ public class GiftTests
         session.Give("ana", TestData.Rose());
         Assert.Equal(4, session.Car("ana").BoostSeconds, 6);
         session.Run(3);
-        Assert.True(session.Car("ana").Speed > 70);
+        Assert.InRange(session.Car("ana").Speed, 40, 50); // Desde 10 km/h.
         session.Run(4);
         Assert.Equal(0, session.Car("ana").BoostSeconds);
-        Assert.InRange(session.Car("ana").Speed, 57, 63);
+        Assert.InRange(session.Car("ana").Speed, 30, 60);
+        session.Run(60);
+        Assert.InRange(session.Car("ana").Speed, 2.5, 4);
     }
 
     [Fact]

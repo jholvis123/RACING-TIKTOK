@@ -10,6 +10,15 @@
   <span class="time">{{ clock() }}</span>
 </div>
 <div class="players">
-  <svg lucideUsers class="icon" aria-hidden="true"></svg>
-  <span class="count">{{ playerCount() }}</span>
+  @if (viewers() !== null) {
+    <dl class="audience">
+      <dt><svg lucideEye class="small" aria-label="Espectadores en el LIVE"></svg></dt>
+      <dd class="viewers">{{ viewers() }}</dd>
+      <dt><svg lucideCar class="small" aria-label="Coches en carrera"></svg></dt>
+      <dd>{{ playerCount() }}</dd>
+    </dl>
+  } @else {
+    <svg lucideUsers class="icon" aria-hidden="true"></svg>
+    <span class="count">{{ playerCount() }}</span>
+  }
 </div>

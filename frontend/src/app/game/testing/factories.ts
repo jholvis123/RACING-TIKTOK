@@ -37,6 +37,7 @@ export function snapshot(
     racers,
     recentEvents: [],
     interaction: interaction(),
+    viewers: null,
   };
 }
 

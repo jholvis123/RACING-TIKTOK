@@ -40,6 +40,26 @@ async def test_sends_in_order_and_in_batches() -> None:
     ]
 
 
+async def test_sends_only_the_latest_viewer_count_and_survives_a_failure() -> None:
+    received: list[tuple[str, str, object]] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        received.append((request.method, request.url.path, json.loads(request.content)))
+        if len(received) == 1:
+            raise httpx.ConnectError("apagado")
+        return httpx.Response(204)
+
+    queue = sender(handle)
+    queue.set_viewers(5)
+    await queue._send_viewers()
+    queue.set_viewers(6)
+    queue.set_viewers(7)
+    await queue._send_viewers()
+    await queue._send_viewers()
+    path = "/api/sessions/principal/audience"
+    assert received == [("PUT", path, {"viewers": 5}), ("PUT", path, {"viewers": 7})]
+
+
 async def test_retries_the_same_batch_until_the_server_returns() -> None:
     bodies: list[bytes] = []
 

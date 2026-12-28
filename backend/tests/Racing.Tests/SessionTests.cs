@@ -17,7 +17,61 @@ public class SessionTests
     }
 
     [Fact]
-    public void Quien_se_reconecta_recupera_su_coche_donde_este()
+    public void Al_bajar_los_espectadores_se_retiran_al_instante_los_coches_que_sobran()
+    {
+        var session = TestData.Session();
+        foreach (var user in new[] { "regala", "a", "b", "c" }) session.Join(user);
+        session.Give("regala", TestData.Rose());
+        session.Run(20);
+        session.Handle(TestData.Event(LiveEventType.Comment, "a"));
+        session.Join("nuevo");
+
+        session.ReportViewers(2); // «nuevo» acaba de llegar y TikTok aún no lo cuenta.
+        Assert.Equal(["a", "nuevo", "regala"], Racers(session));
+        Assert.Equal([1, 2, 3], session.Race.Ranking.Select(r => r.Position));
+        session.Run(5);
+        session.ReportViewers(1);
+        Assert.Equal(["regala"], Racers(session));
+        session.ReportViewers(0);
+        Assert.Empty(session.Race.Ranking);
+    }
+
+    [Fact]
+    public void Al_irse_gente_baja_la_meta_de_likes()
+    {
+        var session = TestData.Session();
+        for (var i = 0; i < 20; i++) session.Join($"u{i}");
+        session.Run(20);
+        Assert.Equal(3000, session.CrowdLikeGoal);
+        session.ReportViewers(2);
+        Assert.Equal(500, session.CrowdLikeGoal);
+        for (var i = 0; i < 20; i++) session.Join($"n{i}");
+        session.ReportViewers(22);
+        Assert.Equal(500, session.CrowdLikeGoal);
+    }
+
+    [Fact]
+    public void Quien_vuelve_recupera_su_coche_con_su_distancia_y_su_impulso()
+    {
+        var session = TestData.Session();
+        session.Join("ana");
+        session.Join("luis");
+        session.Give("ana", new Gift("x", "Galaxia", 1000, 1));
+        session.Run(20);
+        var (car, distance, boost) = (session.Car("ana"), session.Car("ana").Distance, session.Car("ana").BoostSeconds);
+        session.ReportViewers(0);
+        session.Run(10);
+        session.Handle(TestData.Event(LiveEventType.Comment, "ana"));
+        Assert.Same(car, session.Car("ana"));
+        Assert.Equal((distance, boost, true), (car.Distance, car.BoostSeconds, car.IsGold));
+        Assert.Equal(1, car.Position);
+    }
+
+    private static IEnumerable<string> Racers(LiveSession session) =>
+        session.Race.Ranking.Select(r => r.Player.Id.ExternalId).Order();
+
+    [Fact]
+    public void Quien_se_desconecta_sale_al_instante_y_al_volver_recupera_su_coche()
     {
         var session = TestData.Session();
         session.Join("ana");
@@ -25,11 +79,13 @@ public class SessionTests
         var car = session.Car("ana");
         session.Handle(TestData.Event(LiveEventType.Leave, "ana"));
         Assert.False(car.Player.IsConnected);
+        var before = car.Distance;
+        Assert.Empty(session.Race.Ranking);
         session.Run(10);
         session.Join("ana");
         Assert.True(car.Player.IsConnected);
         Assert.Same(car, session.Car("ana"));
-        Assert.True(car.Distance > 1000);
+        Assert.Equal(before, car.Distance);
     }
 
     [Fact]

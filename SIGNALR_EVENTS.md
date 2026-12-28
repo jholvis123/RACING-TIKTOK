@@ -13,6 +13,8 @@ Cada envío contiene el estado completo, así que perder uno no importa. Tras re
 
 Una racha de regalos es un solo suceso: conserva su `id` y su `count` crece.
 
+`viewers` es el número de espectadores del LIVE, o `null` si hace más de 2 minutos que no llega.
+
 `interaction` reúne lo que el público puede lograr:
 
 | Campo | Contenido |

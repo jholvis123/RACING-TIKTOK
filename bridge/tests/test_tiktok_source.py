@@ -13,7 +13,14 @@ from TikTokLive.client.errors import (
     UserOfflineError,
     WebcastBlockedError,
 )
-from TikTokLive.events import CommentEvent, FollowEvent, GiftEvent, JoinEvent, LikeEvent
+from TikTokLive.events import (
+    CommentEvent,
+    FollowEvent,
+    GiftEvent,
+    JoinEvent,
+    LikeEvent,
+    RoomUserSeqEvent,
+)
 from TikTokLive.proto import ProtoMessageFetchResult, ProtoMessageFetchResultBaseProtoMessage
 from TikTokLiveProto.v3.webcast.model.message.common import Text
 
@@ -80,6 +87,36 @@ def test_likes_carry_their_own_count_not_the_room_total() -> None:
     assert event and (event.type, event.likes) == (EventType.LIKE, 15)
     assert event.to_json()["likes"] == 15
     assert tiktok_source.normalize_like(build(LikeEvent, count=0, total=9000)) is None
+
+
+async def test_the_audience_notice_gives_the_count_and_who_is_already_there(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    now = 1000.0
+    monkeypatch.setattr("racing_bridge.tiktok_source.time.monotonic", lambda: now)
+    message = RoomUserSeqEvent.__mro__[2]
+    contributor = typing.get_args(message._type_hints()["ranks"])[0]
+    user = next(
+        a for a in typing.get_args(contributor._type_hints()["user"]) if a is not type(None)
+    )
+    common = next(a for a in typing.get_args(message._type_hints()["common"]) if a)
+    people = [contributor(user=user(id=i, nickname=f"Fan {i}"), rank=i) for i in (1, 2)]
+    raw = message(common=common(msg_id=900), ranks=people, seats=people[:1], total=153)
+    event = RoomUserSeqEvent().parse(bytes(raw))
+
+    events: list[LiveEvent] = []
+    viewers: list[int] = []
+    reader = tiktok_source.AudienceReader(events.append, viewers.append)
+    await reader.handle(event)
+    await reader.handle(event)
+    assert viewers == [153, 153]
+    assert [(e.type, e.user_id, e.username, e.event_id) for e in events] == [
+        (EventType.JOIN, "1", "Fan 1", "900-1"),
+        (EventType.JOIN, "2", "Fan 2", "900-2"),
+    ]
+    now += tiktok_source._PRESENCE_INTERVAL + 1
+    await reader.handle(event)
+    assert len(events) == 4  # Siguen ahí: se renueva su actividad.
 
 
 def test_join_ignores_subscriptions() -> None:

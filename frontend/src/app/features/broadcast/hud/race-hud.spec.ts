@@ -70,6 +70,13 @@ describe('RaceHud', () => {
     ]);
   });
 
+  it('separa los espectadores del LIVE de los coches cuando TikTok da el dato', async () => {
+    await show({ racers: [racerState()] });
+    expect(all('app-race-header .audience')).toHaveLength(0);
+    await show({ racers: [racerState()], viewers: 153 });
+    expect(all('app-race-header dd').map((e) => e.textContent)).toEqual(['153', '1']);
+  });
+
   it('muestra los likes hacia la meta y lo celebra al alcanzarla', async () => {
     await show({ interaction: interaction({ likes: 125 }) });
     expect(all('app-crowd-meter')[0].textContent).toContain('125/500');
@@ -86,12 +93,12 @@ describe('RaceHud', () => {
       finalSprintFactor: 3,
     };
     let seen = '';
-    for (let turn = 0; turn < 5; turn++) {
+    for (let turn = 0; turn < 7; turn++) {
       await show({ interaction: interaction({ guide }) });
       seen += all('app-how-to-play')[0].textContent;
       vi.advanceTimersByTime(HUD.tipMs);
     }
-    for (const text of ['Comenta', '77 likes', '33 monedas', '555 monedas']) {
+    for (const text of ['Tap, tap', 'Comenta', '77 likes', '33 monedas', '555 monedas']) {
       expect(seen).toContain(text);
     }
     await show({ interaction: interaction({ guide, finalSprint: true }) });

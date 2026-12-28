@@ -50,6 +50,7 @@ public sealed class LiveSession
     /// <param name="past">Lo ocurrido antes de reiniciar el servidor, si lo hubo.</param>
     public LiveSession(string id, RaceRules rules, SpeedProfile track, SessionPast? past = null)
     {
+        CrowdLikeGoal = rules.MinCrowdLikeGoal;
         Id = id;
         this.rules = rules;
         this.track = track;
@@ -75,6 +76,9 @@ public sealed class LiveSession
 
     /// <summary>Likes del público hacia el próximo impulso para todos.</summary>
     public int CrowdLikes { get; private set; }
+
+    /// <summary>Meta actual. No cambia a mitad de camino: se fija en la salida y al alcanzarla.</summary>
+    public int CrowdLikeGoal { get; private set; }
 
     /// <summary>El público acaba de alcanzar la meta y todos los coches tienen impulso.</summary>
     public bool IsCrowdBoosting => Race.Status == RaceStatus.Running && crowdBoostSeconds > 0;
@@ -106,6 +110,33 @@ public sealed class LiveSession
             LiveEventType.Follow or LiveEventType.Comment => Announce(liveEvent.Type, player),
             _ => hasCar ? EventOutcome.Accepted : EventOutcome.RaceFull,
         };
+    }
+
+    /// <summary>
+    /// Ajusta los coches al número de espectadores que acaba de comunicar el proveedor. TikTok no
+    /// dice quién se va, pero sí cuántos quedan: los que sobran son, con toda probabilidad, los de
+    /// quienes llevan más tiempo callados. Quien ha regalado es el último en salir.
+    /// </summary>
+    public void ReportViewers(int viewers)
+    {
+        if (!Race.AcceptsRacers)
+        {
+            return;
+        }
+        var counted = Race.Ranking
+            .Where(r => ElapsedSeconds - r.Player.ArrivedSeconds >= rules.ArrivalGraceSeconds)
+            .ToList();
+        var absent = counted
+            .OrderBy(r => r.Diamonds > 0)
+            .ThenBy(r => r.Player.LastSeen)
+            .Take(Math.Max(0, counted.Count - viewers));
+        foreach (var racer in absent)
+        {
+            racer.Player.IsConnected = false;
+            Race.Retire(racer.Player.Id);
+        }
+        // Con menos público la meta baja; nunca sube a mitad de camino.
+        CrowdLikeGoal = Math.Min(CrowdLikeGoal, CrowdGoalNow);
     }
 
     /// <summary>Inicia la carrera en espera o, tras un podio, la siguiente.</summary>
@@ -159,10 +190,15 @@ public sealed class LiveSession
             var color = Palette[playersCreated++ % Palette.Length];
             player = new Player(liveEvent.PlayerId, liveEvent.Username, color);
             players.Add(player.Id, player);
+            player.ArrivedSeconds = ElapsedSeconds;
         }
         if (liveEvent.Timestamp >= player.LastEventAt)
         {
             player.Username = liveEvent.Username;
+            if (!player.IsConnected)
+            {
+                player.ArrivedSeconds = ElapsedSeconds;
+            }
             player.IsConnected = true;
             player.LastEventAt = liveEvent.Timestamp;
         }
@@ -208,8 +244,9 @@ public sealed class LiveSession
         {
             return EventOutcome.Ignored;
         }
-        // Su coche sigue en carrera: al volver lo recupera donde esté.
+        // Al volver recupera su coche como lo dejó.
         player.IsConnected = false;
+        Race.Retire(player.Id);
         player.LastEventAt = liveEvent.Timestamp;
         return EventOutcome.Accepted;
     }
@@ -237,6 +274,10 @@ public sealed class LiveSession
     private EventOutcome ReceiveLikes(Player player, int likes)
     {
         CrowdLikes += likes;
+        if (Race.AcceptsRacers && Race.Find(player.Id) is { } racer)
+        {
+            racer.AddMomentum(likes * rules.SpeedPerLike * SprintFactor, rules);
+        }
         player.PendingLikes += likes;
         var boosts = player.PendingLikes / rules.LikesPerBoost;
         player.PendingLikes %= rules.LikesPerBoost;
@@ -248,11 +289,16 @@ public sealed class LiveSession
     private void BoostCrowdAtGoal()
     {
         crowdBoostSeconds = Math.Max(0, crowdBoostSeconds - Race.StepSeconds);
-        if (Race.Status != RaceStatus.Running || CrowdLikes < rules.CrowdLikeGoal)
+        if (Race.Status == RaceStatus.Countdown)
+        {
+            CrowdLikeGoal = CrowdGoalNow;
+        }
+        if (Race.Status != RaceStatus.Running || CrowdLikes < CrowdLikeGoal)
         {
             return;
         }
-        CrowdLikes %= rules.CrowdLikeGoal;
+        CrowdLikes %= CrowdLikeGoal;
+        CrowdLikeGoal = CrowdGoalNow;
         crowdBoostSeconds = rules.CrowdBoostSeconds;
         foreach (var racer in Race.Ranking)
         {
@@ -260,11 +306,16 @@ public sealed class LiveSession
         }
     }
 
+    private int CrowdGoalNow =>
+        Math.Max(rules.MinCrowdLikeGoal, Race.Ranking.Count * rules.CrowdLikesPerRacer);
+
+    private double SprintFactor => Race.IsFinalSprint ? rules.FinalSprintFactor : 1;
+
     private void GiveBoost(Player player, double seconds)
     {
         if (Race.AcceptsRacers && Race.Find(player.Id) is { } racer)
         {
-            racer.AddBoost(seconds * (Race.IsFinalSprint ? rules.FinalSprintFactor : 1), rules);
+            racer.AddBoost(seconds * SprintFactor, rules);
         }
         else
         {
