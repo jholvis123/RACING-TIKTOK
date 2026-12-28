@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Racing.Application;
+using Racing.WebApi.Hosting;
 
 namespace Racing.Tests;
 
@@ -16,6 +17,8 @@ public class ApiTests
 {
     private const string AdminKey = "clave-de-prueba-con-32-caracteres-o-mas";
     private const string ScreenKey = "otra-clave-de-prueba-con-32-caracteres";
+    private const string BridgeKey = "clave-del-bridge-de-prueba-de-32-caracteres";
+    private const string Events = "/api/sessions/principal/events";
     private const string Actions = "/api/dev/sessions/principal/actions";
 
     private static WebApplicationFactory<Program> Server(string environment = "Development", IRaceStore? store = null) =>
@@ -26,6 +29,7 @@ public class ApiTests
             host.UseSetting("Racing:Rules:CountdownSeconds", "0.2");
             host.UseSetting("Racing:Rules:RaceSeconds", "2");
             host.UseSetting("Racing:AdminKey", AdminKey);
+            host.UseSetting("Racing:BridgeKey", BridgeKey);
             if (store is not null)
             {
                 host.UseSetting("Racing:ScreenKey", ScreenKey);
@@ -118,6 +122,15 @@ public class ApiTests
         Assert.Throws<InvalidOperationException>(() => server.CreateClient());
     }
 
+    [Theory]
+    [InlineData(ScreenKey, ScreenKey)]
+    [InlineData("corta", ScreenKey)]
+    public void Las_claves_deben_ser_largas_y_distintas(string admin, string screen)
+    {
+        var options = new RacingOptions { Sessions = ["principal"], AdminKey = admin, ScreenKey = screen };
+        Assert.Throws<InvalidOperationException>(() => options.EnsureValid(isDevelopment: false));
+    }
+
     [Fact]
     public async Task Iniciar_y_finalizar_exigen_la_clave_de_administracion()
     {
@@ -167,6 +180,60 @@ public class ApiTests
         client.DefaultRequestHeaders.Authorization = null;
         var inUrl = await client.GetAsync($"/api/races/active?access_token={ScreenKey}");
         Assert.Equal(HttpStatusCode.Unauthorized, inUrl.StatusCode);
+    }
+
+    private static object GiftEvent(string id, int count, string? streakId = "r1") => new
+    {
+        eventId = id,
+        provider = "tiktok",
+        type = "GIFT",
+        userId = "77",
+        username = "Ana",
+        timestamp = DateTimeOffset.UtcNow,
+        gift = new { id = "5655", name = "Rose", diamonds = 1, count, streakId },
+    };
+
+    [Fact]
+    public async Task Solo_el_bridge_puede_enviar_sucesos_y_no_puede_nada_mas()
+    {
+        await using var server = Server("Production", new StubStore());
+        using var client = server.CreateClient();
+        object[] batch = [GiftEvent("1", 1)];
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync(Events, batch)).StatusCode);
+        foreach (var other in new[] { ScreenKey, AdminKey })
+        {
+            client.DefaultRequestHeaders.Authorization = new("Bearer", other);
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(Events, batch)).StatusCode);
+        }
+        client.DefaultRequestHeaders.Authorization = new("Bearer", BridgeKey);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(Events, batch)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/races/active")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Un_lote_repetido_o_con_errores_no_altera_los_sucesos_validos()
+    {
+        await using var server = Server();
+        using var client = server.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new("Bearer", BridgeKey);
+        object[] batch = [GiftEvent("1", 1), GiftEvent("2", 3), GiftEvent("3", 0)];
+        var first = await Send(client, batch);
+        Assert.Equal(2, first.GetProperty("outcomes").GetProperty("ACCEPTED").GetInt32());
+        Assert.Equal("3", first.GetProperty("rejected")[0].GetProperty("eventId").GetString());
+        var second = await Send(client, batch);
+        Assert.Equal(2, second.GetProperty("outcomes").GetProperty("DUPLICATE").GetInt32());
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(Events, new object?[] { null })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(Events, new object[201])).StatusCode);
+        var unknown = await client.PostAsJsonAsync("/api/sessions/otra/events", batch);
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+    }
+
+    private static async Task<JsonElement> Send(HttpClient client, object[] batch)
+    {
+        var response = await client.PostAsJsonAsync(Events, batch);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
 
     [Fact]

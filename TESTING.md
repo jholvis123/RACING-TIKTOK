@@ -2,8 +2,24 @@
 
 ## Automáticas
 
-- `dotnet test`: 60 pruebas, 5 de ellas contra SQL Server real, de duración, clasificación, determinismo, regalos, rachas, duplicados, reconexión, aislamiento entre sesiones, validación, persistencia, claves de acceso, avisos, SignalR y ausencia del simulador en producción.
+- `dotnet test`: 65 pruebas, 5 de ellas contra SQL Server real, de duración, clasificación, determinismo, regalos, rachas, duplicados, reconexión, aislamiento entre sesiones, validación, persistencia, claves de acceso, sucesos del Bridge, avisos, SignalR y ausencia del simulador en producción.
 - `npm test -- --watch=false`: 65 pruebas de HUD, conexión, etiquetas, trazado, interpolación, carriles, cámara, escena, coche, turbo, shaders, liberación de recursos y bucle.
+
+- `pytest`, en `bridge/`: 31 pruebas de interpretación de mensajes, reconexión, duplicados, cola, configuración y errores. Los mensajes se construyen con las clases de TikTokLive y pasan por su bucle de lectura real.
+
+Dos de las pruebas del Bridge usan un servidor real y se omiten si no se definen `RACING_TEST_URL` y `RACING_TEST_KEY`, su `Racing:BridgeKey`.
+
+## Bridge (Fase 7)
+
+**No se ha probado con un LIVE real.** Bridge y servidor reales, con una fuente de prueba:
+
+| Situación | Resultado |
+|---|---|
+| Racha interrumpida por un corte y repetida al volver | Cada unidad se aplicó una sola vez |
+| Dos Bridges envían la misma racha | Sin duplicados |
+| Servidor apagado al empezar, 150 regalos | Los 150 aplicados |
+| Clave incorrecta | El Bridge se detiene y explica el motivo |
+| TikTok inaccesible | Reintentos cada vez más espaciados |
 
 ## Reglas y tiempo real (Fases 5 y 6)
 
@@ -67,6 +83,7 @@ Memoria: con 3.220 altas de jugadores con turbo, las geometrías (33) y las text
 
 ## Pendiente
 
+- Conexión con un LIVE real, ver [Integración con TikTok](TIKTOK_INTEGRATION.md#primera-prueba-en-un-live).
 - FPS en el equipo de transmisión, en calidad alta y baja. **Estas cifras no demuestran que se soporten 200 jugadores.**
 - Captura en TikTok LIVE Studio y zonas que tapa su interfaz.
 - Resistencia de 15, 30 y 60 minutos.

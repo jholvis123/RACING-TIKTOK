@@ -1,0 +1,39 @@
+[project]
+name = "racing-bridge"
+version = "0.1.0"
+description = "Lleva los sucesos de un LIVE al servidor de carreras"
+requires-python = ">=3.11"
+dependencies = [
+  "httpx>=0.28.1,<0.29",
+  "python-dotenv>=1.0,<2",
+  "TikTokLive==7.0.1",
+]
+
+[dependency-groups]
+dev = ["mypy==2.5.0", "pytest==9.2.0", "pytest-asyncio==1.5.0", "ruff==0.17.8"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "ASYNC", "S", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S105", "S106"]
+
+[tool.mypy]
+strict = true
+packages = ["racing_bridge"]
+
+[[tool.mypy.overrides]]
+module = "TikTokLive.*"
+ignore_missing_imports = true

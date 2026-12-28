@@ -142,6 +142,7 @@ public sealed class LiveSession
             player.LastEventAt = liveEvent.Timestamp;
         }
         player.LastSeen = ++activity;
+        player.LastSeenSeconds = ElapsedSeconds;
         ForgetOldestViewer();
         return player;
     }
@@ -242,12 +243,12 @@ public sealed class LiveSession
         return EventOutcome.Accepted;
     }
 
-    /// <summary>Parten los espectadores conectados con actividad más reciente, hasta llenar la parrilla.</summary>
+    /// <summary>Parten los espectadores presentes con actividad más reciente, hasta llenar la parrilla.</summary>
     private void PrepareNextRace()
     {
         Race = CreateRace(Race.Number + 1);
         var grid = players.Values
-            .Where(p => p.IsConnected)
+            .Where(p => p.IsConnected && ElapsedSeconds - p.LastSeenSeconds < rules.InactiveSeconds)
             .OrderByDescending(p => p.LastSeen)
             .Take(rules.MaxRacers);
         foreach (var player in grid)

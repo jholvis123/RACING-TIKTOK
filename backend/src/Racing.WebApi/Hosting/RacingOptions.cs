@@ -17,6 +17,9 @@ public sealed class RacingOptions
     /// <summary>Permite ver las carreras. Solo puede faltar en desarrollo, donde el acceso queda abierto.</summary>
     public string? ScreenKey { get; init; }
 
+    /// <summary>Permite al Bridge enviar sucesos, y nada más. Sin ella no se acepta ninguno.</summary>
+    public string? BridgeKey { get; init; }
+
     public RaceRules Rules { get; init; } = new();
 
     public void EnsureValid(bool isDevelopment)
@@ -25,10 +28,15 @@ public sealed class RacingOptions
         {
             throw new InvalidOperationException("Racing:Sessions debe contener sesiones con nombres válidos.");
         }
-        if (new[] { AdminKey, ScreenKey }.Any(key => key is { Length: > 0 and < MinKeyLength }))
+        var keys = new[] { AdminKey, ScreenKey, BridgeKey }.Where(key => !string.IsNullOrEmpty(key)).ToArray();
+        if (keys.Any(key => key!.Length < MinKeyLength))
         {
             throw new InvalidOperationException(
-                $"Racing:AdminKey y Racing:ScreenKey deben tener al menos {MinKeyLength} caracteres.");
+                $"Racing:AdminKey, Racing:ScreenKey y Racing:BridgeKey deben tener al menos {MinKeyLength} caracteres.");
+        }
+        if (keys.Distinct().Count() != keys.Length)
+        {
+            throw new InvalidOperationException("Las claves de Racing deben ser distintas: cada una da un permiso diferente.");
         }
         if (string.IsNullOrEmpty(ScreenKey) && !isDevelopment)
         {

@@ -11,6 +11,7 @@ Dirección en desarrollo: `http://localhost:5080`. Las enumeraciones viajan en m
 | `GET /api/races/{id}/leaderboard` | Todos | Clasificación, provisional o final |
 | `POST /api/races/{id}/start` | Todos | Inicia la carrera actual. Requiere clave |
 | `POST /api/races/{id}/finish` | Todos | Finaliza la carrera actual. Requiere clave |
+| `POST /api/sessions/{sesión}/events` | Todos | Recibe sucesos del Bridge. Requiere su clave |
 | `/hubs/racing` | Todos | Estado de la carrera, ver [SignalR](SIGNALR_EVENTS.md) |
 | `GET /api/dev/simulator` | Desarrollo | Sesiones y regalos de ejemplo |
 | `POST /api/dev/sessions/{sesión}/actions` | Desarrollo | Ejecuta una acción del simulador |
@@ -29,10 +30,27 @@ La clave se envía en la cabecera `Authorization: Bearer <clave>`.
 |---|---|---|
 | `Racing:ScreenKey` | Ver carreras, por API y por SignalR | En desarrollo, acceso abierto. En producción, el servidor no arranca |
 | `Racing:AdminKey` | Lo anterior, iniciar y finalizar | Nadie puede iniciar ni finalizar por la API |
+| `Racing:BridgeKey` | Enviar sucesos y nada más | No se acepta ningún suceso externo |
 
-Deben tener 32 caracteres o más y se definen fuera del repositorio, con `dotnet user-secrets` o las variables `Racing__ScreenKey` y `Racing__AdminKey`. Sin clave válida la respuesta es 401; con una clave sin permiso suficiente, 403.
+Deben ser distintas, tener 32 caracteres o más y definirse fuera del repositorio, con `dotnet user-secrets` o con variables como `Racing__ScreenKey`. Sin clave válida la respuesta es 401; con una clave sin permiso suficiente, 403.
 
 Quien tenga el enlace de la pantalla puede ver la carrera, pero no modificarla. No lo muestres en directo.
+
+## Sucesos del Bridge
+
+Una lista de 1 a 200 sucesos. `gift` solo acompaña a `GIFT`:
+
+```json
+[{
+  "eventId": "7301", "provider": "tiktok", "type": "GIFT",
+  "userId": "77", "username": "Ana", "timestamp": "2026-12-28T10:00:00Z",
+  "gift": { "id": "5655", "name": "Rose", "diamonds": 1, "count": 3, "streakId": "4242" }
+}]
+```
+
+En una racha, `count` es el total acumulado. Los tipos son `JOIN`, `LEAVE`, `FOLLOW`, `GIFT` y `COMMENT`.
+
+Un suceso no válido no afecta al resto. La respuesta los separa: `{ "outcomes": { "ACCEPTED": 2 }, "rejected": [{ "eventId": "3", "error": "..." }] }`. Reenviar un lote es seguro: lo ya procesado cuenta como `DUPLICATE`.
 
 ## Acciones del simulador
 
