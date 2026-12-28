@@ -1,4 +1,6 @@
-import { LiveEvent } from '../../../core/race-snapshot';
+import { GiftTier, LiveEvent } from '../../../core/race-snapshot';
+
+const TIER_RANK: Record<GiftTier, number> = { NORMAL: 0, BIG: 1, LEGENDARY: 2 };
 
 /**
  * Convierte la lista de sucesos recientes, que se repite en cada snapshot, en anuncios únicos.
@@ -22,10 +24,18 @@ export class GiftQueue {
         this.pending.splice(waiting < 0 ? this.pending.length : waiting, 1, event);
       }
     }
-    this.pending.splice(0, Math.max(0, this.pending.length - this.capacity));
+    while (this.pending.length > this.capacity) {
+      this.pending.splice(this.indexOfTier(Math.min), 1);
+    }
   }
 
+  /** Primero los regalos de mayor categoría; a igualdad, por orden de llegada. */
   next(): LiveEvent | null {
-    return this.pending.shift() ?? null;
+    return this.pending.splice(this.indexOfTier(Math.max), 1)[0] ?? null;
+  }
+
+  private indexOfTier(pick: (...ranks: number[]) => number): number {
+    const ranks = this.pending.map((event) => TIER_RANK[event.gift?.tier ?? 'NORMAL']);
+    return Math.max(0, ranks.indexOf(pick(...ranks)));
   }
 }

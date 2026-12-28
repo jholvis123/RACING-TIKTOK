@@ -9,6 +9,7 @@ import os
 import uuid
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from datetime import UTC, datetime
 
 import httpx
@@ -110,6 +111,18 @@ async def watch_units(user_id: str) -> AsyncIterator[list[int]]:
         await asyncio.sleep(0.2)
         yield units
         reading.cancel()
+
+
+async def test_the_engine_accepts_likes() -> None:
+    like = replace(
+        RepeatingSource(uuid.uuid4().hex)._events[0], type=EventType.LIKE, gift=None, likes=15
+    )
+    async with httpx.AsyncClient(
+        base_url=URL, headers={"Authorization": f"Bearer {KEY}"}
+    ) as client:
+        for expected in ("ACCEPTED", "DUPLICATE"):
+            answer = await client.post("/api/sessions/principal/events", json=[like.to_json()])
+            assert answer.json() == {"outcomes": {expected: 1}, "rejected": []}
 
 
 async def test_a_wrong_key_is_refused() -> None:

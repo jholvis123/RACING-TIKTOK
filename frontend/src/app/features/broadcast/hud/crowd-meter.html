@@ -1,0 +1,14 @@
+@if (interaction().crowdBoost) {
+  <div class="meter full" role="status">
+    <svg lucideZap class="icon" aria-hidden="true"></svg>
+    <span class="label">¡Turbo para todos!</span>
+    <svg lucideZap class="icon" aria-hidden="true"></svg>
+  </div>
+} @else {
+  <div class="meter">
+    <span class="fill" [style.width.%]="percent()"></span>
+    <svg lucideHeart class="icon" aria-hidden="true"></svg>
+    <span class="label">Likes para el turbo de todos</span>
+    <span class="count">{{ interaction().likes }}/{{ interaction().likeGoal }}</span>
+  </div>
+}

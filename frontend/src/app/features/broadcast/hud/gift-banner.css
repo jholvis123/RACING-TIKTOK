@@ -3,7 +3,9 @@
   justify-content: center;
 }
 
+/* Quien recibe el homenaje debe leerse por encima de los rayos. */
 .banner {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 2.4cqw;
@@ -12,7 +14,47 @@
   border: 0.4cqw solid #ffd60a;
   border-radius: 3cqw;
   background: linear-gradient(90deg, rgb(122 22 92 / 94%), rgb(44 22 112 / 94%));
-  animation: pop 2600ms ease-out both;
+  animation: pop ease-out both;
+}
+
+.banner[data-tier='BIG'] {
+  gap: 3cqw;
+  padding: 2.6cqw 4.6cqw;
+  background: linear-gradient(90deg, rgb(196 24 92 / 96%), rgb(92 24 190 / 96%));
+  box-shadow: 0 0 8cqw rgb(255 60 140 / 70%);
+}
+
+.banner[data-tier='LEGENDARY'] {
+  gap: 3cqw;
+  padding: 3.4cqw 5cqw;
+  border-color: #fff3c4;
+  background: linear-gradient(100deg, #b86e00, #ffd34d 50%, #b86e00);
+  box-shadow: 0 0 12cqw rgb(255 190 40 / 90%);
+  color: #1a1200;
+}
+
+.banner[data-tier='LEGENDARY'] .icon {
+  width: 10cqw;
+  height: 10cqw;
+  color: inherit;
+}
+
+.reward {
+  font-size: 3.6cqw;
+  font-weight: 800;
+}
+
+/* Rayos que giran detrás del anuncio, por encima de la carrera y por debajo del texto. */
+.rays {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 190cqw;
+  height: 190cqw;
+  margin: -95cqw;
+  background: repeating-conic-gradient(rgb(255 205 70 / 42%) 0 9deg, transparent 9deg 24deg);
+  mask-image: radial-gradient(closest-side, #000 15%, transparent 75%);
+  animation: rays linear both;
 }
 
 .icon {
@@ -43,6 +85,22 @@
 .gift {
   font-size: 3.4cqw;
   font-weight: 600;
+}
+
+@keyframes rays {
+  0%,
+  100% {
+    opacity: 0;
+  }
+
+  8%,
+  85% {
+    opacity: 1;
+  }
+
+  100% {
+    transform: rotate(80deg);
+  }
 }
 
 @keyframes pop {

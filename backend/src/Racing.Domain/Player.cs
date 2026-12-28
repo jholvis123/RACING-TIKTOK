@@ -25,4 +25,11 @@ public sealed class Player(PlayerId id, string username, string color)
 
     /// <summary>Impulso recibido sin carrera en la que gastarlo; se aplica en la siguiente.</summary>
     internal double SavedBoostSeconds { get; set; }
+
+    /// <summary>Monedas y coche dorado recibidos sin carrera; pasan a la siguiente.</summary>
+    internal long SavedDiamonds { get; set; }
+    internal bool SavedGold { get; set; }
+
+    /// <summary>Likes que aún no han dado impulso.</summary>
+    internal int PendingLikes { get; set; }
 }

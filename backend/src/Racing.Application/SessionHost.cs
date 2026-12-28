@@ -55,7 +55,9 @@ public sealed class SessionHost
             var outcome = session.Handle(liveEvent);
             RecordRace(session.Race);
             NotifyPlayer(liveEvent, outcome, hadCar);
-            if (outcome is EventOutcome.Accepted or EventOutcome.RaceFull)
+            // Los likes no se guardan: son demasiados y solo importan en el momento.
+            if (liveEvent.Type != LiveEventType.Like
+                && (outcome is EventOutcome.Accepted or EventOutcome.RaceFull))
             {
                 var raceId = recorded?.Race == session.Race ? session.Race.Id : (Guid?)null;
                 journal.Write(new EventProcessed(Id, clock.GetUtcNow(), raceId, liveEvent));
@@ -100,7 +102,7 @@ public sealed class SessionHost
     {
         lock (gate)
         {
-            return session.ToSnapshot(startMs, rules.RaceSeconds);
+            return session.ToSnapshot(startMs, rules);
         }
     }
 

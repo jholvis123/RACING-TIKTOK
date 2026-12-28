@@ -7,7 +7,7 @@ import { damp } from '../engine/math';
 import { TrafficLayout, TrafficSlot } from '../state/traffic-layout';
 import { createTrackFrame, TrackPath } from '../track/track-path';
 import { NameLabel } from './name-label';
-import { accentFor, VehiclePose } from './vehicle-pose';
+import { accentFor, GOLD_ACCENT, GOLD_PAINT, VehiclePose } from './vehicle-pose';
 
 const REAR_OFFSET = 2.3;
 /** Un retroceso mayor que esto es una carrera nueva, no movimiento. */
@@ -30,9 +30,10 @@ export class RacerView implements VehiclePose, TrailSource {
   readonly position = new Vector3();
   readonly heading = new Vector3(0, 0, 1);
   readonly rear = new Vector3();
-  readonly paint: Color;
-  readonly accent: Color;
-  readonly label: NameLabel;
+  readonly paint = new Color();
+  readonly accent = new Color();
+  label!: NameLabel;
+  gold = 0;
   rolled = 0;
   steering = 0;
   roll = 0;
@@ -52,9 +53,17 @@ export class RacerView implements VehiclePose, TrailSource {
   private historyDebt = 0;
 
   constructor(readonly identity: Pick<RacerState, 'id' | 'username' | 'color'>) {
-    this.paint = new Color(identity.color);
-    this.accent = accentFor(this.paint);
-    this.label = new NameLabel(identity.username, identity.color);
+    this.setGold(false);
+  }
+
+  /** Cambia la pintura y la etiqueta sin alterar el movimiento. */
+  setGold(gold: boolean): void {
+    const { username, color } = this.identity;
+    this.gold = gold ? 1 : 0;
+    this.paint.set(gold ? GOLD_PAINT : color);
+    this.accent.copy(gold ? GOLD_ACCENT : accentFor(this.paint));
+    this.label?.dispose();
+    this.label = new NameLabel(username, color, gold);
   }
 
   get color(): Color {

@@ -13,6 +13,18 @@ Cada envío contiene el estado completo, así que perder uno no importa. Tras re
 
 Una racha de regalos es un solo suceso: conserva su `id` y su `count` crece.
 
+`interaction` reúne lo que el público puede lograr:
+
+| Campo | Contenido |
+|---|---|
+| `likes`, `likeGoal`, `crowdBoost` | Avance hacia el turbo para todos, y si está activo |
+| `finalSprint` | Los regalos y likes dan más impulso |
+| `spotlight` | A quién debe seguir la cámara, o `null` |
+| `supporters` | Hasta tres personas, por monedas regaladas en la carrera |
+| `guide` | Las cifras que la pantalla explica al público |
+
+Cada regalo trae su `tier` (`NORMAL`, `BIG` o `LEGENDARY`) y cada corredor, `gold` si su coche es dorado.
+
 ## Avisos puntuales
 
 `WatchEvents(sesión)` suscribe a los avisos, que son independientes del estado completo. La pantalla no los usa: un aviso puede perderse en una reconexión y el estado ya lo incluye todo. Sirven para otros clientes, como un panel o un marcador, y el simulador los muestra.

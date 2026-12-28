@@ -22,6 +22,8 @@ export interface RacerState {
   readonly position: number;
   readonly status: RacerStatus;
   readonly boosting: boolean;
+  /** Coche dorado, por un regalo legendario. */
+  readonly gold: boolean;
   /** Segundos de carrera al terminar; `null` mientras corre. */
   readonly finishTime: number | null;
 }
@@ -36,9 +38,40 @@ export interface LiveEvent {
   readonly gift?: GiftSummary;
 }
 
+/** Categoría del regalo según el servidor: decide cómo se celebra. */
+export type GiftTier = 'NORMAL' | 'BIG' | 'LEGENDARY';
+
 export interface GiftSummary {
   readonly name: string;
   readonly count: number;
+  readonly tier: GiftTier;
+}
+
+/** Lo que el público puede lograr ahora mismo. */
+export interface Interaction {
+  /** Likes de todo el público hacia el próximo turbo para todos. */
+  readonly likes: number;
+  readonly likeGoal: number;
+  readonly crowdBoost: boolean;
+  readonly finalSprint: boolean;
+  /** A quién sigue la cámara por un regalo grande. */
+  readonly spotlight: { readonly playerId: string; readonly tier: GiftTier } | null;
+  /** Quienes más monedas han regalado en esta carrera, del primero al tercero. */
+  readonly supporters: readonly Supporter[];
+  readonly guide: Guide;
+}
+
+export interface Supporter {
+  readonly username: string;
+  readonly diamonds: number;
+}
+
+/** Reglas que la pantalla explica al público. */
+export interface Guide {
+  readonly likesPerBoost: number;
+  readonly bigGiftDiamonds: number;
+  readonly legendaryGiftDiamonds: number;
+  readonly finalSprintFactor: number;
 }
 
 export interface RaceSnapshot {
@@ -52,4 +85,5 @@ export interface RaceSnapshot {
   readonly racers: readonly RacerState[];
   /** Últimos sucesos, del más antiguo al más reciente. */
   readonly recentEvents: readonly LiveEvent[];
+  readonly interaction: Interaction;
 }

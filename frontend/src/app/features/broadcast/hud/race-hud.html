@@ -6,13 +6,15 @@
   [remainingSeconds]="race.remainingSeconds"
   [playerCount]="race.racers.length"
 />
+<app-crowd-meter class="crowd" [interaction]="race.interaction" />
 @if (race.status === 'FINISHED') {
   @if (race.racers.length > 0) {
-    <app-podium class="podium" [racers]="race.racers" />
+    <app-podium class="podium" [racers]="race.racers" [supporters]="race.interaction.supporters" />
   }
 } @else {
   <app-leaderboard class="leaderboard" [racers]="race.racers" />
   <app-event-feed class="feed" [events]="race.recentEvents" />
+  <app-how-to-play class="guide" [interaction]="race.interaction" />
 }
 @if (race.status === 'COUNTDOWN') {
   <app-countdown class="countdown" [remainingSeconds]="race.remainingSeconds" />
@@ -20,5 +22,5 @@
 <app-gift-banner
   class="gift"
   [events]="race.recentEvents"
-  [class.hidden]="race.status !== 'RUNNING'"
+  [class.low]="race.status !== 'RUNNING'"
 />

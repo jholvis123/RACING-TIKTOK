@@ -25,6 +25,8 @@ log = logging.getLogger("racing_bridge")
 def show(event: LiveEvent) -> None:
     gift = event.gift
     detail = f" {gift.name} x{gift.count} (id {gift.id}, {gift.diamonds} diamantes)" if gift else ""
+    if event.likes:
+        detail = f" x{event.likes}"
     log.info("%s %s%s", event.type, event.username, detail)
 
 

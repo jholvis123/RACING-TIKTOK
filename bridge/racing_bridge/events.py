@@ -11,6 +11,7 @@ class EventType(StrEnum):
     FOLLOW = "FOLLOW"
     GIFT = "GIFT"
     COMMENT = "COMMENT"
+    LIKE = "LIKE"
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,6 +33,8 @@ class LiveEvent:
     username: str
     timestamp: datetime
     gift: Gift | None = None
+    likes: int = 0
+    """Likes de este aviso, no el total de la persona."""
 
     def to_json(self) -> dict[str, object]:
         body: dict[str, object] = {
@@ -50,4 +53,6 @@ class LiveEvent:
                 "count": self.gift.count,
                 "streakId": self.gift.streak_id,
             }
+        if self.likes:
+            body["likes"] = self.likes
         return body

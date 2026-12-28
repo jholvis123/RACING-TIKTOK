@@ -29,9 +29,10 @@ export function createGroundGlow(uniforms: ThemeUniforms): EffectParts {
     polygonOffsetUnits: -4,
     vertexShader: /* glsl */ `
       attribute vec3 iColor;
-      attribute vec2 iState;
+      attribute vec3 iState;
       varying vec3 vColor;
-      varying vec2 vPoint, vState;
+      varying vec3 vState;
+      varying vec2 vPoint;
       void main() {
         vColor = iColor;
         vState = iState;
@@ -41,7 +42,8 @@ export function createGroundGlow(uniforms: ThemeUniforms): EffectParts {
       }`,
     fragmentShader: /* glsl */ `
       varying vec3 vColor;
-      varying vec2 vPoint, vState;
+      varying vec3 vState;
+      varying vec2 vPoint;
       uniform float uHeadlights, uUnderglow;
       float roundedBox(vec2 p, vec2 size, float radius) {
         vec2 q = abs(p) - size + radius;
@@ -51,6 +53,9 @@ export function createGroundGlow(uniforms: ThemeUniforms): EffectParts {
         float d = roundedBox(vPoint, vec2(0.98, 2.2), 0.35);
         float shadow = 0.86 * (1.0 - smoothstep(-0.35, 0.55, d));
         vec3 light = vColor * uUnderglow * 0.5 * exp(-max(d, 0.0) * 2.1) * smoothstep(-0.5, 0.15, d);
+
+        // Halo del coche dorado.
+        light += vec3(1.0, 0.62, 0.12) * vState.z * 1.6 * exp(-max(d, 0.0) * 1.3) * smoothstep(-0.5, 0.1, d);
 
         float behind = -vPoint.y - 2.2;
         float spread = vPoint.x / (1.0 + max(behind, 0.0) * 0.22);

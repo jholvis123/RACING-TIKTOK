@@ -1,10 +1,31 @@
 @if (current(); as event) {
-  <div class="banner" role="status">
-    <svg lucideGift class="icon" aria-hidden="true"></svg>
+  @if (tier() === 'LEGENDARY') {
+    <div class="rays" [style.animation-duration.ms]="durationMs()"></div>
+  }
+  <div
+    class="banner"
+    role="status"
+    [attr.data-tier]="tier()"
+    [style.animation-duration.ms]="durationMs()"
+  >
+    @if (tier() === 'LEGENDARY') {
+      <svg lucideCrown class="icon" aria-hidden="true"></svg>
+    } @else {
+      <svg lucideGift class="icon" aria-hidden="true"></svg>
+    }
     <div class="text">
       <span class="username">{{ event.username }}</span>
       <span class="gift">{{ event.gift?.name }} x{{ event.gift?.count }}</span>
+      @if (tier() === 'BIG') {
+        <span class="reward">La cámara te sigue</span>
+      } @else if (tier() === 'LEGENDARY') {
+        <span class="reward">Coche dorado</span>
+      }
     </div>
-    <svg lucideZap class="icon boost" aria-hidden="true"></svg>
+    @if (tier() === 'NORMAL') {
+      <svg lucideZap class="icon boost" aria-hidden="true"></svg>
+    } @else {
+      <svg lucideVideo class="icon boost" aria-hidden="true"></svg>
+    }
   </div>
 }

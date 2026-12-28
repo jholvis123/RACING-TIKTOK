@@ -1,8 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
-import { LiveEvent, RaceSnapshot } from '../../../core/race-snapshot';
-import { racerState, snapshot } from '../../../game/testing/factories';
+import { GiftTier, LiveEvent, RaceSnapshot } from '../../../core/race-snapshot';
+import { interaction, racerState, snapshot } from '../../../game/testing/factories';
 import { formatClock, toKilometersPerHour } from './format';
 import { GiftQueue } from './gift-queue';
 import { HUD } from './hud-config';
@@ -12,7 +12,7 @@ const gift = (id: string, username = 'ana'): LiveEvent => ({
   id,
   type: 'GIFT',
   username,
-  gift: { name: 'Rosa', count: 3 },
+  gift: { name: 'Rosa', count: 3, tier: 'NORMAL' },
 });
 
 describe('RaceHud', () => {
@@ -70,6 +70,42 @@ describe('RaceHud', () => {
     ]);
   });
 
+  it('muestra los likes hacia la meta y lo celebra al alcanzarla', async () => {
+    await show({ interaction: interaction({ likes: 125 }) });
+    expect(all('app-crowd-meter')[0].textContent).toContain('125/500');
+    expect(all('app-crowd-meter .fill')[0].style.width).toBe('25%');
+    await show({ interaction: interaction({ crowdBoost: true }) });
+    expect(all('app-crowd-meter')[0].textContent).toContain('Turbo para todos');
+  });
+
+  it('explica cómo participar con las cifras del servidor y destaca la recta final', async () => {
+    const guide = {
+      likesPerBoost: 77,
+      bigGiftDiamonds: 33,
+      legendaryGiftDiamonds: 555,
+      finalSprintFactor: 3,
+    };
+    let seen = '';
+    for (let turn = 0; turn < 5; turn++) {
+      await show({ interaction: interaction({ guide }) });
+      seen += all('app-how-to-play')[0].textContent;
+      vi.advanceTimersByTime(HUD.tipMs);
+    }
+    for (const text of ['Comenta', '77 likes', '33 monedas', '555 monedas']) {
+      expect(seen).toContain(text);
+    }
+    await show({ interaction: interaction({ guide, finalSprint: true }) });
+    expect(all('app-how-to-play')[0].textContent).toContain('turbo x3');
+  });
+
+  it('agradece en el podio a quienes más apoyaron, solo si los hay', async () => {
+    await show({ status: 'FINISHED' });
+    expect(all('app-podium .supporters')).toHaveLength(0);
+    const supporters = [{ username: 'eva', diamonds: 600 }];
+    await show({ status: 'FINISHED', interaction: interaction({ supporters }) });
+    expect(all('app-podium .supporter').map((e) => e.textContent)).toEqual(['eva']);
+  });
+
   it('muestra la cuenta atrás solo antes de la salida', async () => {
     await show({ status: 'COUNTDOWN', remainingSeconds: 2.4 });
     expect(all('app-countdown')[0].textContent?.trim()).toBe('3');
@@ -80,7 +116,7 @@ describe('RaceHud', () => {
   it('lista los últimos eventos, con el más reciente primero', async () => {
     const recentEvents = ['a', 'b', 'c', 'd'].map((id) => gift(id, id));
     await show({ recentEvents });
-    expect(all('app-event-feed .username').map((e) => e.textContent)).toEqual(['d', 'c', 'b']);
+    expect(all('app-event-feed .username').map((e) => e.textContent)).toEqual(['d', 'c']);
   });
 
   it('anuncia cada regalo nuevo una sola vez y después lo retira', async () => {
@@ -90,7 +126,7 @@ describe('RaceHud', () => {
     await show({ recentEvents });
     await show({ recentEvents: [...recentEvents] });
     expect(all('.banner')[0].textContent).toContain('leo');
-    vi.advanceTimersByTime(HUD.giftBannerMs + 1);
+    vi.advanceTimersByTime(HUD.giftBannerMs.NORMAL + 1);
     await show({ recentEvents: [...recentEvents] });
     expect(all('.banner')).toHaveLength(0);
   });
@@ -110,9 +146,23 @@ describe('GiftQueue', () => {
     expect([queue.next()?.id, queue.next()?.id, queue.next()]).toEqual(['3', '4', null]);
   });
 
+  it('anuncia antes los regalos mayores y nunca los descarta por otros menores', () => {
+    const queue = new GiftQueue(2);
+    const big = (id: string, tier: GiftTier): LiveEvent => ({
+      ...gift(id),
+      gift: { name: 'León', count: 1, tier },
+    });
+    queue.ingest([]);
+    queue.ingest([big('grande', 'BIG'), big('leyenda', 'LEGENDARY'), gift('1'), gift('2')]);
+    expect([queue.next()?.id, queue.next()?.id, queue.next()]).toEqual(['leyenda', 'grande', null]);
+  });
+
   it('una racha que crece actualiza su anuncio en espera en vez de añadir otro', () => {
     const queue = new GiftQueue(4);
-    const streak = (count: number) => ({ ...gift('racha'), gift: { name: 'Rosa', count } });
+    const streak = (count: number): LiveEvent => ({
+      ...gift('racha'),
+      gift: { name: 'Rosa', count, tier: 'NORMAL' },
+    });
     queue.ingest([]);
     queue.ingest([streak(1)]);
     queue.ingest([streak(3)]);

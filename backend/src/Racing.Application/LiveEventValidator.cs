@@ -11,6 +11,7 @@ public static class LiveEventValidator
     public const int MaxNameLength = 40;
     private const int MaxUnits = 100_000;
     private const int MaxDiamonds = 1_000_000;
+    private const int MaxLikes = 10_000;
 
     /// <returns>El suceso saneado, o el motivo por el que se rechaza.</returns>
     public static (LiveEvent? Event, string? Error) Validate(LiveEvent candidate)
@@ -28,9 +29,15 @@ public static class LiveEventValidator
         {
             return (null, "Falta el nombre de usuario.");
         }
+        if (candidate.Type == LiveEventType.Like)
+        {
+            return candidate.Likes is < 1 or > MaxLikes
+                ? (null, "Cantidad de likes fuera de rango.")
+                : (candidate with { Username = username, Gift = null }, null);
+        }
         if (candidate.Type != LiveEventType.Gift)
         {
-            return (candidate with { Username = username, Gift = null }, null);
+            return (candidate with { Username = username, Gift = null, Likes = 0 }, null);
         }
         if (candidate.Gift is not { } gift || !IsId(gift.Id) || CleanName(gift.Name).Length == 0)
         {
@@ -44,7 +51,7 @@ public static class LiveEventValidator
         {
             return (null, "Identificador de racha no válido.");
         }
-        return (candidate with { Username = username, Gift = gift with { Name = CleanName(gift.Name) } }, null);
+        return (candidate with { Username = username, Likes = 0, Gift = gift with { Name = CleanName(gift.Name) } }, null);
     }
 
     /// <summary>Sin espacios en los extremos: SQL Server los ignora al comparar y mezclaría identidades.</summary>

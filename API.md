@@ -45,7 +45,7 @@ No se admiten peticiones desde páginas de otro origen (CORS).
 
 ## Sucesos del Bridge
 
-Una lista de 1 a 200 sucesos. `gift` solo acompaña a `GIFT`:
+Una lista de 1 a 200 sucesos. `gift` solo acompaña a `GIFT` y `likes`, a `LIKE`:
 
 ```json
 [{
@@ -55,7 +55,7 @@ Una lista de 1 a 200 sucesos. `gift` solo acompaña a `GIFT`:
 }]
 ```
 
-En una racha, `count` es el total acumulado. Los tipos son `JOIN`, `LEAVE`, `FOLLOW`, `GIFT` y `COMMENT`.
+En una racha, `count` es el total acumulado. Los tipos son `JOIN`, `LEAVE`, `FOLLOW`, `GIFT`, `COMMENT` y `LIKE`. En este último, `likes` va de 1 a 10.000 y cuenta solo los de ese aviso.
 
 Un suceso no válido no afecta al resto. La respuesta los separa: `{ "outcomes": { "ACCEPTED": 2 }, "rejected": [{ "eventId": "3", "error": "..." }] }`. Reenviar un lote es seguro: lo ya procesado cuenta como `DUPLICATE`.
 
@@ -72,6 +72,7 @@ Un suceso no válido no afecta al resto. La respuesta los separa: `{ "outcomes":
 | `JOIN` | Entran `count` espectadores nuevos |
 | `JOIN_AGAIN` | Repite la entrada de alguien presente |
 | `FOLLOW`, `COMMENT` | Un seguidor o un comentario |
+| `LIKE` | `count` likes de alguien |
 | `GIFT` | Un regalo suelto de `count` unidades |
 | `STREAK` | Una racha de `count` avisos |
 | `LEAVE`, `RECONNECT` | Desconecta o reconecta a alguien |

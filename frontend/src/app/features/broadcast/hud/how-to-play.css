@@ -1,0 +1,57 @@
+.tip {
+  display: flex;
+  align-items: center;
+  gap: 2cqw;
+  height: 16.7cqw;
+  padding: 0 2.4cqw;
+  border-radius: 2cqw;
+  background: linear-gradient(90deg, #0a5f8f, #1a2f7a);
+  animation: enter 350ms ease-out;
+}
+
+.tip[data-icon='like'] {
+  background: linear-gradient(90deg, #b3134f, #6a1670);
+}
+
+.tip[data-icon='gift'],
+.tip[data-icon='camera'] {
+  background: linear-gradient(90deg, #7a1c9c, #35208c);
+}
+
+.tip[data-icon='crown'] {
+  background: linear-gradient(90deg, #a86400, #6b3a00);
+}
+
+.tip[data-icon='sprint'] {
+  background: linear-gradient(90deg, #c8102e, #d45500);
+}
+
+.icon {
+  flex: none;
+  width: 7cqw;
+  height: 7cqw;
+}
+
+.text {
+  display: grid;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.title {
+  font-size: 3.7cqw;
+  white-space: nowrap;
+  font-weight: 900;
+}
+
+.detail {
+  font-size: 3.2cqw;
+  font-weight: 600;
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(3cqw);
+  }
+}

@@ -1,0 +1,29 @@
+@let current = tip();
+@for (item of [current]; track item.title) {
+  <div class="tip" [attr.data-icon]="item.icon">
+    @switch (item.icon) {
+      @case ('sprint') {
+        <svg lucideFlame class="icon" aria-hidden="true"></svg>
+      }
+      @case ('comment') {
+        <svg lucideMessageCircle class="icon" aria-hidden="true"></svg>
+      }
+      @case ('like') {
+        <svg lucideHeart class="icon" aria-hidden="true"></svg>
+      }
+      @case ('gift') {
+        <svg lucideGift class="icon" aria-hidden="true"></svg>
+      }
+      @case ('camera') {
+        <svg lucideVideo class="icon" aria-hidden="true"></svg>
+      }
+      @default {
+        <svg lucideCrown class="icon" aria-hidden="true"></svg>
+      }
+    }
+    <div class="text">
+      <strong class="title">{{ item.title }}</strong>
+      <span class="detail">{{ item.text }}</span>
+    </div>
+  </div>
+}

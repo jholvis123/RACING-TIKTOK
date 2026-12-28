@@ -93,6 +93,7 @@ export class RaceRenderer {
 
   push(snapshot: RaceSnapshot): void {
     this.interpolator.push(snapshot, performance.now());
+    this.world.spotlightId = snapshot.interaction.spotlight?.playerId ?? null;
   }
 
   resize(width: number, height: number): void {

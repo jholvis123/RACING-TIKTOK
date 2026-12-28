@@ -15,7 +15,7 @@ export class InstanceAttributes {
       );
     this.color = create(3);
     this.accent = create(3);
-    this.state = create(2);
+    this.state = create(3);
   }
 
   attachTo(geometry: BufferGeometry): void {
@@ -24,10 +24,10 @@ export class InstanceAttributes {
     geometry.setAttribute('iState', this.state);
   }
 
-  write(index: number, { paint, accent, boost, brake }: VehiclePose): void {
+  write(index: number, { paint, accent, boost, brake, gold }: VehiclePose): void {
     this.color.setXYZ(index, paint.r, paint.g, paint.b);
     this.accent.setXYZ(index, accent.r, accent.g, accent.b);
-    this.state.setXY(index, boost, brake);
+    this.state.setXYZ(index, boost, brake, gold);
   }
 
   commit(): void {

@@ -18,9 +18,9 @@ export class NameLabel {
   /** Espacio que ocupa sobre el coche, en metros. */
   box: WorldBox = { width: LABEL_WIDTH, bottom: 0, top: LABEL_HEIGHT };
 
-  constructor(username: string, color: string) {
+  constructor(username: string, color: string, gold = false) {
     const texture = createCanvasTexture({ width: WIDTH, height: HEIGHT }, (ctx) => {
-      ctx.fillStyle = 'rgba(8,9,18,0.74)';
+      ctx.fillStyle = gold ? '#ffc533' : 'rgba(8,9,18,0.74)';
       ctx.beginPath();
       ctx.roundRect(2, 2, WIDTH - 4, HEIGHT - 4, 20);
       ctx.fill();
@@ -28,7 +28,7 @@ export class NameLabel {
       ctx.beginPath();
       ctx.roundRect(14, 18, 10, HEIGHT - 36, 5);
       ctx.fill();
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = gold ? '#1a1200' : '#ffffff';
       ctx.font = '700 36px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';

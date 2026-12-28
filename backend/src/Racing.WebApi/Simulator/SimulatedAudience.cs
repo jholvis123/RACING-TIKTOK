@@ -28,6 +28,9 @@ public sealed class SimulatedAudience(Random random, TimeProvider clock)
 
     public IEnumerable<LiveEvent> Comment() => FromAnyone(LiveEventType.Comment);
 
+    public IEnumerable<LiveEvent> Like(int count) =>
+        FromAnyone(LiveEventType.Like).Select(e => last = e with { Likes = count });
+
     public IEnumerable<LiveEvent> SendGift(GiftSample gift, int count) =>
         FromAnyone(LiveEventType.Gift, gift.ToGift(count));
 
@@ -51,7 +54,9 @@ public sealed class SimulatedAudience(Random random, TimeProvider clock)
     public IEnumerable<LiveEvent> RepeatLast() => last is null ? [] : [last];
 
     /// <summary>Actividad espontánea de un segundo de LIVE.</summary>
-    public IEnumerable<LiveEvent> Improvise() => random.NextDouble() switch
+    public IEnumerable<LiveEvent> Improvise() => Like(random.Next(1, 40)).Concat(ImproviseOne());
+
+    private IEnumerable<LiveEvent> ImproviseOne() => random.NextDouble() switch
     {
         < 0.35 => SendGift(random.GetItems(GiftSample.Catalog, 1)[0], 1),
         < 0.45 => SendStreak(GiftSample.Catalog[0], random.Next(2, 6)),

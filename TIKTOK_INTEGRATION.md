@@ -37,6 +37,7 @@ El Bridge no usa cookies de sesión, no resuelve verificaciones y no emplea prox
 | Entrada | `JOIN` | TikTok puede no avisar de todas en un LIVE con mucha gente |
 | Nuevo seguidor | `FOLLOW` | |
 | Comentario | `COMMENT` | El texto se descarta |
+| Likes | `LIKE` | Solo los de cada aviso. TikTok los agrupa y puede no avisar de todos |
 | Regalo | `GIFT` | En una racha, con el total acumulado |
 | Salida | — | No existe. Quien pasa 15 minutos sin actividad no sale en la siguiente carrera; al volver a interactuar recupera su coche |
 
@@ -54,7 +55,7 @@ Quien ya estaba en el LIVE antes de arrancar el Bridge recibe su coche con su pr
 ## Primera prueba en un LIVE
 
 1. Instala el [Bridge](bridge/README.md) e inicia un LIVE.
-2. Ejecuta `--prueba` y comprueba que aparecen una entrada, un comentario y un seguidor.
+2. Ejecuta `--prueba` y comprueba que aparecen una entrada, un comentario, un seguidor y unos likes.
 3. Pide una Rosa y anota su `id`. Si no es `5655`, corrige `Racing:Rules:GiftPoints` en `appsettings.json`.
 4. Pide una racha: el contador debe crecer en cada aviso.
 5. Repite con el juego en marcha.

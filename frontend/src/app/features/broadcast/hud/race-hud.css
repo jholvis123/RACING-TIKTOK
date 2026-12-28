@@ -6,7 +6,7 @@
   --hud-panel: rgb(8 9 18 / 88%);
   --hud-muted: #c3c8da;
   --hud-accent: #4fd8ff;
-  --content-top: 30cqw;
+  --content-top: 36cqw;
 
   position: absolute;
   inset: 0;
@@ -15,8 +15,10 @@
 }
 
 .header,
+.crowd,
 .leaderboard,
 .feed,
+.guide,
 .countdown,
 .gift,
 .podium {
@@ -25,6 +27,12 @@
 
 .header {
   top: var(--safe-top);
+  right: 3.5cqw;
+  left: 3.5cqw;
+}
+
+.crowd {
+  top: 28cqw;
   right: 3.5cqw;
   left: 3.5cqw;
 }
@@ -41,24 +49,31 @@
   width: 40cqw;
 }
 
+.guide {
+  top: 54.5cqw;
+  right: 3.5cqw;
+  width: 40cqw;
+}
+
 .countdown {
-  top: 60cqw;
+  top: 67cqw;
   right: 0;
   left: 0;
 }
 
 .gift {
-  top: 69cqw;
+  top: 76cqw;
   right: 0;
   left: 0;
 }
 
 .podium {
-  top: 36cqw;
+  top: 37cqw;
   right: 8cqw;
   left: 8cqw;
 }
 
-.hidden {
-  visibility: hidden;
+/* Con la cuenta atrás o el podio en pantalla, los regalos se anuncian debajo. */
+.gift.low {
+  top: 94cqw;
 }
