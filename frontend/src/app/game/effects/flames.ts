@@ -24,7 +24,7 @@ export function createFlames(time: IUniform<number>): EffectParts {
     side: DoubleSide,
     blending: AdditiveBlending,
     vertexShader: /* glsl */ `
-      attribute vec2 iState;
+      attribute vec3 iState;
       attribute float aSide;
       uniform float uTime;
       varying vec2 vUv;

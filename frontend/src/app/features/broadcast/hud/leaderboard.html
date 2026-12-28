@@ -7,7 +7,11 @@
       [style.--index]="row.position - 1"
     >
       <span class="position">{{ row.position }}</span>
-      <span class="color" [style.background]="row.color"></span>
+      @if (row.gold) {
+        <svg lucideCrown class="gold" aria-label="Coche dorado"></svg>
+      } @else {
+        <span class="color" [style.background]="row.color"></span>
+      }
       <span class="username">{{ row.username }}</span>
       @if (row.boosting) {
         <svg lucideZap class="boost" aria-label="Turbo"></svg>

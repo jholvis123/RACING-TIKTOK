@@ -35,6 +35,12 @@ public sealed class RacePlayer
     public bool IsBoosting { get; private set; }
     public int Position { get; internal set; }
 
+    /// <summary>Monedas regaladas en esta carrera.</summary>
+    public long Diamonds { get; internal set; }
+
+    /// <summary>Coche dorado, por un regalo legendario.</summary>
+    public bool IsGold { get; internal set; }
+
     internal void AddBoost(double seconds, RaceRules rules) =>
         BoostSeconds = Math.Min(rules.MaxBoostSeconds, BoostSeconds + seconds);
 

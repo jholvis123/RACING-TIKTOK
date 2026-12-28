@@ -57,6 +57,8 @@ export class RaceWorld {
   private readonly frustum = new Frustum();
   private readonly viewProjection = new Matrix4();
   private readonly bounds = new Sphere(new Vector3(), CAR_RADIUS);
+  /** Corredor al que debe seguir la cámara, por decisión del servidor. */
+  spotlightId: string | null = null;
   private idleDistance = 0;
   private focusedBoost = 0;
 
@@ -131,12 +133,17 @@ export class RaceWorld {
     }
     for (const { state } of racers) {
       const existing = this.views.get(state.id);
-      if (existing?.matches(state)) {
+      const view = existing?.matches(state) ? existing : new RacerView(state);
+      const isNew = view !== existing;
+      if (isNew) {
+        existing?.dispose();
+        this.views.set(state.id, view);
+      }
+      if (view.gold !== Number(state.gold)) {
+        view.setGold(state.gold);
+      } else if (!isNew) {
         continue;
       }
-      existing?.dispose();
-      const view = new RacerView(state);
-      this.views.set(state.id, view);
       this.overlay.add(view.label.sprite);
     }
   }
@@ -159,6 +166,7 @@ export class RaceWorld {
     const focusId = this.focus.update(
       racers.map((racer) => racer.state),
       dt,
+      this.spotlightId,
     );
     const view = focusId === null ? undefined : this.views.get(focusId);
     if (!view) {

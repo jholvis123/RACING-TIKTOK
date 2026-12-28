@@ -15,7 +15,12 @@ export interface VehiclePose {
   /** Intensidades entre 0 y 1. */
   readonly boost: number;
   readonly brake: number;
+  /** 1 si el coche es dorado. */
+  readonly gold: number;
 }
+
+export const GOLD_PAINT = '#ffa800';
+export const GOLD_ACCENT = new Color('#fffbe8');
 
 const LIGHT_ACCENT = '#f4f4f6';
 const DARK_ACCENT = '#101014';

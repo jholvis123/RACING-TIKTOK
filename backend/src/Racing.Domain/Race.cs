@@ -51,6 +51,7 @@ public sealed class Race
     public bool AcceptsRacers => Status is RaceStatus.Waiting or RaceStatus.Countdown or RaceStatus.Running;
 
     public double RemainingSeconds => Math.Max(0, PhaseDuration - phaseSteps * StepSeconds);
+    public bool IsFinalSprint => Status == RaceStatus.Running && RemainingSeconds <= rules.FinalSprintSeconds;
     public bool PhaseIsOver => Status != RaceStatus.Waiting && phaseSteps >= Math.Round(PhaseDuration / StepSeconds);
 
     private double PhaseDuration => Status switch
@@ -60,6 +61,10 @@ public sealed class Race
         RaceStatus.Finished => rules.ResultsSeconds,
         _ => 0,
     };
+
+    /// <summary>Quienes más monedas han regalado en esta carrera.</summary>
+    public IEnumerable<RacePlayer> TopSupporters(int count) =>
+        ranking.Where(r => r.Diamonds > 0).OrderByDescending(r => r.Diamonds).ThenBy(r => r.JoinOrder).Take(count);
 
     public RacePlayer? Find(PlayerId playerId) => byId.GetValueOrDefault(playerId);
 
@@ -79,7 +84,11 @@ public sealed class Race
         }
         var racer = new RacePlayer(player, ranking.Count, Number);
         racer.AddBoost(player.SavedBoostSeconds, rules);
+        racer.Diamonds = player.SavedDiamonds;
+        racer.IsGold = player.SavedGold;
         player.SavedBoostSeconds = 0;
+        player.SavedDiamonds = 0;
+        player.SavedGold = false;
         byId.Add(player.Id, racer);
         ranking.Add(racer);
         racer.Position = ranking.Count;

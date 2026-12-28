@@ -7,6 +7,7 @@ export type SimulatorAction =
   | 'JOIN_AGAIN'
   | 'FOLLOW'
   | 'COMMENT'
+  | 'LIKE'
   | 'GIFT'
   | 'STREAK'
   | 'LEAVE'

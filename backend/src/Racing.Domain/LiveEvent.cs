@@ -7,6 +7,7 @@ public enum LiveEventType
     Follow,
     Gift,
     Comment,
+    Like,
 }
 
 /// <summary>
@@ -27,6 +28,9 @@ public sealed record LiveEvent
 
     /// <summary>Obligatorio si es un regalo.</summary>
     public Gift? Gift { get; init; }
+
+    /// <summary>Likes de este aviso, no el total de la persona. Cero si es otro tipo de suceso.</summary>
+    public int Likes { get; init; }
 }
 
 /// <param name="Count">
@@ -34,6 +38,18 @@ public sealed record LiveEvent
 /// </param>
 /// <param name="StreakId">Común a todos los avisos de una misma racha; nulo si es un envío suelto.</param>
 public sealed record Gift(string Id, string Name, int Diamonds, int Count, string? StreakId = null);
+
+/// <summary>Categoría de un regalo por su valor en monedas. Decide cómo se celebra.</summary>
+public enum GiftTier
+{
+    Normal,
+
+    /// <summary>La cámara sigue a quien lo envía.</summary>
+    Big,
+
+    /// <summary>Además, su coche es dorado hasta el final de la carrera.</summary>
+    Legendary,
+}
 
 public enum EventOutcome
 {

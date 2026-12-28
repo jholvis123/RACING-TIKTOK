@@ -59,6 +59,40 @@ public sealed record RaceRules
     /// <summary>Puntos de regalos concretos, por identificador; el resto usa los diamantes.</summary>
     public IReadOnlyDictionary<string, double> GiftPoints { get; init; } = new Dictionary<string, double>();
 
+    /// <summary>Likes de una misma persona que dan impulso a su coche.</summary>
+    public int LikesPerBoost { get; init; } = 50;
+    public double LikeBoostSeconds { get; init; } = 2;
+
+    /// <summary>Likes de todo el público que dan impulso a todos los coches a la vez.</summary>
+    public int CrowdLikeGoal { get; init; } = 500;
+    public double CrowdBoostSeconds { get; init; } = 5;
+
+    /// <summary>Monedas desde las que un regalo, o una racha, es grande.</summary>
+    public int BigGiftDiamonds { get; init; } = 30;
+    public int LegendaryGiftDiamonds { get; init; } = 500;
+
+    /// <summary>Tiempo que la cámara sigue a quien envía un regalo grande.</summary>
+    public double BigSpotlightSeconds { get; init; } = 5;
+    public double LegendarySpotlightSeconds { get; init; } = 10;
+
+    /// <summary>Al final de la carrera, los regalos y los likes propios dan más impulso.</summary>
+    public double FinalSprintSeconds { get; init; } = 30;
+    public double FinalSprintFactor { get; init; } = 2;
+
+    public GiftTier TierOf(Gift gift, int units) => ((long)gift.Diamonds * units) switch
+    {
+        var value when value >= LegendaryGiftDiamonds => GiftTier.Legendary,
+        var value when value >= BigGiftDiamonds => GiftTier.Big,
+        _ => GiftTier.Normal,
+    };
+
+    public double SpotlightSecondsFor(GiftTier tier) => tier switch
+    {
+        GiftTier.Legendary => LegendarySpotlightSeconds,
+        GiftTier.Big => BigSpotlightSeconds,
+        _ => 0,
+    };
+
     public double BoostSecondsFor(Gift gift, int units)
     {
         var points = GiftPoints.TryGetValue(gift.Id, out var fixedPoints)
@@ -79,6 +113,11 @@ public sealed record RaceRules
         Require(BoostFactor >= 1 && BoostSecondsPerPoint >= 0 && MaxBoostSeconds >= 0, "los impulsos");
         Require(BoostBurstSeconds > 0 && BoostRestSeconds >= 0, "los tramos de impulso");
         Require(PointsPerDiamond >= 0 && GiftPoints.Values.All(p => p >= 0), "los puntos de los regalos");
+        Require(LikesPerBoost > 0 && CrowdLikeGoal > 0, "las metas de likes");
+        Require(LikeBoostSeconds >= 0 && CrowdBoostSeconds >= 0, "los impulsos por likes");
+        Require(BigGiftDiamonds > 0 && LegendaryGiftDiamonds > BigGiftDiamonds, "los regalos grandes");
+        Require(BigSpotlightSeconds >= 0 && LegendarySpotlightSeconds >= 0, "los segundos de cámara");
+        Require(FinalSprintSeconds >= 0 && FinalSprintFactor >= 1, "la recta final");
     }
 
     private static void Require(bool condition, string what)

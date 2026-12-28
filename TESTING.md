@@ -7,7 +7,7 @@
 
 - `pytest`, en `bridge/`: 31 pruebas de interpretación de mensajes, reconexión, duplicados, cola, configuración y errores. Los mensajes se construyen con las clases de TikTokLive y pasan por su bucle de lectura real.
 
-Dos de las pruebas del Bridge usan un servidor real en desarrollo, sin clave de pantalla, y se omiten si no se definen `RACING_TEST_URL` y `RACING_TEST_KEY`, su `Racing:BridgeKey`.
+Tres de las pruebas del Bridge usan un servidor real en desarrollo, sin clave de pantalla, y se omiten si no se definen `RACING_TEST_URL` y `RACING_TEST_KEY`, su `Racing:BridgeKey`.
 
 ## Seguridad y despliegue (Fase 10)
 

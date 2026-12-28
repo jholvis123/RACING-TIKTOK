@@ -19,7 +19,14 @@ from TikTokLive.client.errors import (
     UserOfflineError,
     WebcastBlockedError,
 )
-from TikTokLive.events import CommentEvent, ConnectEvent, FollowEvent, GiftEvent, JoinEvent
+from TikTokLive.events import (
+    CommentEvent,
+    ConnectEvent,
+    FollowEvent,
+    GiftEvent,
+    JoinEvent,
+    LikeEvent,
+)
 
 from .events import EventType, Gift, LiveEvent
 from .source import SourceError, SourceOffline, SourceRejected
@@ -29,6 +36,7 @@ _STREAKABLE_GIFT = 1
 _MEMBER_JOINED = 1
 _MILLISECONDS_FROM = 10**11
 _MAX_RATE_LIMIT_WAIT = 3600.0
+_MAX_LIKES = 10_000
 
 log = logging.getLogger(__name__)
 
@@ -78,6 +86,7 @@ def _listen(
         FollowEvent: lambda event: _normalize(event, EventType.FOLLOW),
         CommentEvent: lambda event: _normalize(event, EventType.COMMENT),
         GiftEvent: normalize_gift,
+        LikeEvent: normalize_like,
     }
     for event_class, normalize in normalizers.items():
         client.add_listener(event_class, _handler(normalize, emit))
@@ -109,6 +118,12 @@ def normalize_join(event: JoinEvent) -> LiveEvent | None:
     return _normalize(event, EventType.JOIN) if event.action == _MEMBER_JOINED else None
 
 
+def normalize_like(event: LikeEvent) -> LiveEvent | None:
+    if event.count <= 0:
+        return None
+    return _normalize(event, EventType.LIKE, likes=min(event.count, _MAX_LIKES))
+
+
 def normalize_gift(event: GiftEvent) -> LiveEvent | None:
     gift = event.gift
     if gift is None:
@@ -133,7 +148,9 @@ def normalize_gift(event: GiftEvent) -> LiveEvent | None:
     )
 
 
-def _normalize(event: Any, event_type: EventType, gift: Gift | None = None) -> LiveEvent | None:
+def _normalize(
+    event: Any, event_type: EventType, gift: Gift | None = None, likes: int = 0
+) -> LiveEvent | None:
     user, common = event.user, event.common
     if not user or not user.id or not common or not common.msg_id:
         # Sin identificadores no se puede atribuir ni saber si está repetido.
@@ -147,6 +164,7 @@ def _normalize(event: Any, event_type: EventType, gift: Gift | None = None) -> L
         username=user.nickname.strip() or user.display_id or f"Espectador {user.id}",
         timestamp=_to_datetime(common.create_time),
         gift=gift,
+        likes=likes,
     )
 
 

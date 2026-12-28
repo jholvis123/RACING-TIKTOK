@@ -60,6 +60,13 @@
   color: var(--hud-accent);
 }
 
+.gold {
+  flex: none;
+  width: 3.6cqw;
+  height: 3.6cqw;
+  color: #ffc533;
+}
+
 .speed {
   font-variant-numeric: tabular-nums;
 }

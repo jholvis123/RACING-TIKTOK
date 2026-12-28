@@ -12,7 +12,8 @@ public sealed record LiveEventRequest(
     string UserId,
     string Username,
     DateTimeOffset Timestamp,
-    Gift? Gift = null);
+    Gift? Gift = null,
+    int Likes = 0);
 
 public sealed record RejectedEvent(string EventId, string Error);
 
@@ -74,5 +75,6 @@ public static class EventEndpoints
         // Una hora futura haría parecer atrasados los sucesos posteriores de esa persona.
         Timestamp = request.Timestamp < now ? request.Timestamp : now,
         Gift = request.Gift,
+        Likes = request.Likes,
     };
 }

@@ -7,7 +7,7 @@ import time
 from collections import deque
 from collections.abc import Callable
 
-from .events import LiveEvent
+from .events import EventType, LiveEvent
 from .source import EventSource, SourceError, SourceOffline, SourceRejected
 
 OFFLINE_WAIT = 60.0
@@ -71,6 +71,10 @@ class Supervisor:
         )
 
     def _receive(self, event: LiveEvent) -> None:
+        if event.type is EventType.LIKE:
+            # Llegan a cientos y harían olvidar los regalos. El servidor ya descarta los repetidos.
+            self._deliver(event)
+            return
         key = (event.provider, event.event_id)
         if key in self._recent:
             return

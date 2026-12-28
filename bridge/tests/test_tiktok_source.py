@@ -13,7 +13,7 @@ from TikTokLive.client.errors import (
     UserOfflineError,
     WebcastBlockedError,
 )
-from TikTokLive.events import CommentEvent, FollowEvent, GiftEvent, JoinEvent
+from TikTokLive.events import CommentEvent, FollowEvent, GiftEvent, JoinEvent, LikeEvent
 from TikTokLive.proto import ProtoMessageFetchResult, ProtoMessageFetchResultBaseProtoMessage
 from TikTokLiveProto.v3.webcast.model.message.common import Text
 
@@ -73,6 +73,13 @@ def test_streak_without_id_counts_only_its_final_notice() -> None:
     assert tiktok_source.normalize_gift(build(GiftEvent, gift=ROSE, repeat_count=2)) is None
     final = tiktok_source.normalize_gift(build(GiftEvent, gift=ROSE, repeat_count=5, repeat_end=1))
     assert final and final.gift and (final.gift.count, final.gift.streak_id) == (5, None)
+
+
+def test_likes_carry_their_own_count_not_the_room_total() -> None:
+    event = tiktok_source.normalize_like(build(LikeEvent, count=15, total=9000))
+    assert event and (event.type, event.likes) == (EventType.LIKE, 15)
+    assert event.to_json()["likes"] == 15
+    assert tiktok_source.normalize_like(build(LikeEvent, count=0, total=9000)) is None
 
 
 def test_join_ignores_subscriptions() -> None:

@@ -11,3 +11,16 @@
     </li>
   }
 </ol>
+@if (supporters().length > 0) {
+  <section class="supporters">
+    <h3 class="thanks">
+      <svg lucideCrown class="crown" aria-hidden="true"></svg>
+      Gracias por su apoyo
+    </h3>
+    <ol class="names">
+      @for (supporter of supporters(); track $index) {
+        <li class="supporter">{{ supporter.username }}</li>
+      }
+    </ol>
+  </section>
+}

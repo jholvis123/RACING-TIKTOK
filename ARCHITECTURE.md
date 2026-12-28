@@ -124,7 +124,11 @@ Se configuran en la sección `Racing:Rules` de `appsettings.json`.
 - El ritmo de cada coche oscila un 3 %, sin favorecer a nadie de forma permanente. Esa diferencia es menor que la que aporta una Rosa.
 - Quien se desconecta conserva su coche en la carrera, pero no sale en la siguiente si no vuelve.
 - TikTok no avisa de quién se va: tras 15 minutos sin actividad (`InactiveSeconds`) no se sale en la siguiente carrera. Cualquier interacción devuelve el coche.
-- Un regalo recibido durante el podio se guarda para la siguiente carrera.
+- Un regalo recibido durante el podio se guarda para la siguiente carrera, con sus monedas y el coche dorado.
+- Cada 50 likes de una persona dan 2 s de impulso a su coche. Cada 500 de todo el público dan 5 s a todos.
+- Un regalo, o una racha, de 30 monedas o más lleva la cámara a quien lo envía durante 5 s. Desde 500 son 10 s y su coche es dorado hasta el final de la carrera.
+- En los últimos 30 s, los regalos y los likes propios dan el doble de impulso.
+- Los likes no se guardan en la base de datos ni aparecen en la lista de eventos: son demasiados.
 - Caben 200 coches por carrera. Si hay más espectadores, salen los de actividad más reciente.
 
 El identificador `5655` de la Rosa debe comprobarse en un LIVE real, ver [Integración con TikTok](TIKTOK_INTEGRATION.md#primera-prueba-en-un-live).

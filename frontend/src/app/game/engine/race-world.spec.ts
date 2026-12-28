@@ -51,6 +51,18 @@ describe('RaceWorld', () => {
     expect(viewOf('a')).toBe(before);
   });
 
+  it('vuelve dorado un coche, y su etiqueta, sin interrumpir su movimiento', () => {
+    world.update([visualRacer()], DT);
+    const before = viewOf('a');
+    world.update([visualRacer({ gold: true })], DT);
+    expect(viewOf('a')).toBe(before);
+    expect(drawnColors()).toEqual(['ffa800']);
+    expect(world.overlay.children).toEqual([before.label.sprite]);
+    world.update([visualRacer()], DT);
+    expect(drawnColors()).toEqual(['ff0000']);
+    expect(world.overlay.children).toEqual([before.label.sprite]);
+  });
+
   it('coloca el coche sobre la pista en la distancia recibida', () => {
     world.update([visualRacer({ distance: 333 })], DT);
     const { x, z } = viewOf('a').position;

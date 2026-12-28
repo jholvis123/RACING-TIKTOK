@@ -8,7 +8,8 @@ public sealed record FeedEntry(
     string Username,
     string? GiftName,
     int GiftCount,
-    string? Streak = null);
+    string? Streak = null,
+    GiftTier Tier = GiftTier.Normal);
 
 /// <param name="Events">Del más antiguo al más reciente.</param>
 public sealed record SessionPast(int LastRaceNumber, IReadOnlyList<LiveEvent> Events);
@@ -24,9 +25,10 @@ public sealed class LiveSession
     /// <summary>Sucesos recordados para no procesarlos dos veces.</summary>
     public const int RememberedEvents = 20_000;
 
+    /// <summary>Sin amarillos ni dorados: ese aspecto se gana con un regalo legendario.</summary>
     private static readonly string[] Palette =
     [
-        "#ff2d55", "#0a84ff", "#ffd60a", "#30d158", "#bf5af2", "#ff9f0a", "#64d2ff", "#f2f2f7",
+        "#ff2d55", "#0a84ff", "#ff7ac8", "#30d158", "#bf5af2", "#ff5a1f", "#64d2ff", "#f2f2f7",
     ];
 
     private readonly RaceRules rules;
@@ -35,6 +37,11 @@ public sealed class LiveSession
     private readonly RecentKeys<bool> processedEvents = new(RememberedEvents);
     private readonly RecentKeys<int> streakUnits = new(RememberedEvents);
     private readonly List<FeedEntry> feed = [];
+    private readonly SpotlightQueue spotlights = new();
+
+    /// <summary>Aparte: llegan a cientos y harían olvidar los regalos ya procesados.</summary>
+    private readonly RecentKeys<bool> processedLikes = new(RememberedEvents);
+    private double crowdBoostSeconds;
     private long activity;
     private long feedEntries;
     private long steps;
@@ -66,14 +73,23 @@ public sealed class LiveSession
     /// <summary>Del más antiguo al más reciente.</summary>
     public IReadOnlyCollection<FeedEntry> Feed => feed;
 
+    /// <summary>Likes del público hacia el próximo impulso para todos.</summary>
+    public int CrowdLikes { get; private set; }
+
+    /// <summary>El público acaba de alcanzar la meta y todos los coches tienen impulso.</summary>
+    public bool IsCrowdBoosting => Race.Status == RaceStatus.Running && crowdBoostSeconds > 0;
+
+    public Spotlight? Spotlight => Race.AcceptsRacers ? spotlights.Current : null;
+
     public EventOutcome Handle(LiveEvent liveEvent)
     {
         var key = EventKey(liveEvent);
-        if (processedEvents.TryGet(key, out _))
+        var processed = liveEvent.Type == LiveEventType.Like ? processedLikes : processedEvents;
+        if (processed.TryGet(key, out _))
         {
             return EventOutcome.Duplicate;
         }
-        processedEvents.Set(key, true);
+        processed.Set(key, true);
 
         if (liveEvent.Type == LiveEventType.Leave)
         {
@@ -86,6 +102,7 @@ public sealed class LiveSession
         return liveEvent.Type switch
         {
             LiveEventType.Gift => ReceiveGift(player, liveEvent),
+            LiveEventType.Like => ReceiveLikes(player, liveEvent.Likes),
             LiveEventType.Follow or LiveEventType.Comment => Announce(liveEvent.Type, player),
             _ => hasCar ? EventOutcome.Accepted : EventOutcome.RaceFull,
         };
@@ -109,6 +126,9 @@ public sealed class LiveSession
         Race.Cancel();
         players.Clear();
         feed.Clear();
+        spotlights.Clear();
+        CrowdLikes = 0;
+        crowdBoostSeconds = 0;
         Race = CreateRace(Race.Number + 1);
     }
 
@@ -117,6 +137,11 @@ public sealed class LiveSession
     {
         steps++;
         Race.Step();
+        BoostCrowdAtGoal();
+        if (Race.AcceptsRacers)
+        {
+            spotlights.Step(Race.StepSeconds, id => Race.Find(id) is not null);
+        }
         if (Race.Status == RaceStatus.Finished && Race.PhaseIsOver)
         {
             PrepareNextRace();
@@ -197,16 +222,68 @@ public sealed class LiveSession
         {
             return EventOutcome.Duplicate;
         }
-        var seconds = rules.BoostSecondsFor(gift, units);
+        GiveBoost(player, rules.BoostSecondsFor(gift, units));
+        // En una racha, cada categoría se celebra una sola vez: cuando el total la alcanza.
+        var tier = rules.TierOf(gift, gift.Count);
+        var isNewTier = tier > rules.TierOf(gift, gift.Count - units);
+        if (isNewTier)
+        {
+            spotlights.Add(new Spotlight(player.Id, tier), rules.SpotlightSecondsFor(tier));
+        }
+        Credit(player, (long)gift.Diamonds * units, isNewTier && tier == GiftTier.Legendary);
+        return Announce(LiveEventType.Gift, player, gift, StreakKey(liveEvent, gift), tier);
+    }
+
+    private EventOutcome ReceiveLikes(Player player, int likes)
+    {
+        CrowdLikes += likes;
+        player.PendingLikes += likes;
+        var boosts = player.PendingLikes / rules.LikesPerBoost;
+        player.PendingLikes %= rules.LikesPerBoost;
+        GiveBoost(player, boosts * rules.LikeBoostSeconds);
+        return EventOutcome.Accepted;
+    }
+
+    /// <summary>Sin carrera en marcha, la meta espera a la salida.</summary>
+    private void BoostCrowdAtGoal()
+    {
+        crowdBoostSeconds = Math.Max(0, crowdBoostSeconds - Race.StepSeconds);
+        if (Race.Status != RaceStatus.Running || CrowdLikes < rules.CrowdLikeGoal)
+        {
+            return;
+        }
+        CrowdLikes %= rules.CrowdLikeGoal;
+        crowdBoostSeconds = rules.CrowdBoostSeconds;
+        foreach (var racer in Race.Ranking)
+        {
+            racer.AddBoost(rules.CrowdBoostSeconds, rules);
+        }
+    }
+
+    private void GiveBoost(Player player, double seconds)
+    {
         if (Race.AcceptsRacers && Race.Find(player.Id) is { } racer)
         {
-            racer.AddBoost(seconds, rules);
+            racer.AddBoost(seconds * (Race.IsFinalSprint ? rules.FinalSprintFactor : 1), rules);
         }
         else
         {
             player.SavedBoostSeconds = Math.Min(rules.MaxBoostSeconds, player.SavedBoostSeconds + seconds);
         }
-        return Announce(LiveEventType.Gift, player, gift, StreakKey(liveEvent, gift));
+    }
+
+    private void Credit(Player player, long diamonds, bool gold)
+    {
+        if (Race.AcceptsRacers && Race.Find(player.Id) is { } racer)
+        {
+            racer.Diamonds += diamonds;
+            racer.IsGold |= gold;
+        }
+        else
+        {
+            player.SavedDiamonds += diamonds;
+            player.SavedGold |= gold;
+        }
     }
 
     /// <summary>Cada aviso de una racha trae el total: solo cuentan las unidades aún no vistas.</summary>
@@ -227,7 +304,12 @@ public sealed class LiveSession
         ? null
         : $"{liveEvent.Provider}:{liveEvent.UserId}:{gift.Id}:{gift.StreakId}";
 
-    private EventOutcome Announce(LiveEventType type, Player player, Gift? gift = null, string? streak = null)
+    private EventOutcome Announce(
+        LiveEventType type,
+        Player player,
+        Gift? gift = null,
+        string? streak = null,
+        GiftTier tier = GiftTier.Normal)
     {
         var previous = streak is null ? -1 : feed.FindIndex(e => e.Streak == streak);
         var id = previous < 0 ? ++feedEntries : feed[previous].Id;
@@ -235,7 +317,7 @@ public sealed class LiveSession
         {
             feed.RemoveAt(previous);
         }
-        feed.Add(new FeedEntry(id, type, player.Username, gift?.Name, gift?.Count ?? 0, streak));
+        feed.Add(new FeedEntry(id, type, player.Username, gift?.Name, gift?.Count ?? 0, streak, tier));
         if (feed.Count > FeedSize)
         {
             feed.RemoveAt(0);

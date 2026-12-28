@@ -1,0 +1,59 @@
+.meter {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1.6cqw;
+  height: 6cqw;
+  padding: 0 2.6cqw;
+  border-radius: 3cqw;
+  background: var(--hud-panel);
+  font-size: 3.2cqw;
+  font-weight: 700;
+  overflow: hidden;
+}
+
+.fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(90deg, #b3134f, #e8336f);
+  transition: width 400ms ease-out;
+}
+
+.icon,
+.label,
+.count {
+  position: relative;
+}
+
+.icon {
+  flex: none;
+  width: 4cqw;
+  height: 4cqw;
+}
+
+.label {
+  flex: 1;
+}
+
+.count {
+  font-variant-numeric: tabular-nums;
+}
+
+.full {
+  justify-content: center;
+  background: linear-gradient(90deg, #e8336f, #ff8a00, #e8336f);
+  font-size: 4.2cqw;
+  font-weight: 900;
+  animation: pulse 500ms ease-in-out infinite alternate;
+}
+
+.full .label {
+  flex: none;
+}
+
+@keyframes pulse {
+  to {
+    transform: scale(1.03);
+    filter: brightness(1.2);
+  }
+}

@@ -18,7 +18,31 @@ public sealed record RaceSnapshot(
     long ServerTimeMs,
     double RemainingSeconds,
     IReadOnlyList<RacerDto> Racers,
-    IReadOnlyList<FeedEntryDto> RecentEvents);
+    IReadOnlyList<FeedEntryDto> RecentEvents,
+    InteractionDto Interaction);
+
+/// <summary>Lo que el público puede lograr ahora mismo.</summary>
+/// <param name="CrowdBoost">Todos tienen impulso porque el público alcanzó la meta de likes.</param>
+/// <param name="Supporters">Quienes más monedas han regalado en esta carrera.</param>
+public sealed record InteractionDto(
+    int Likes,
+    int LikeGoal,
+    bool CrowdBoost,
+    bool FinalSprint,
+    SpotlightDto? Spotlight,
+    IReadOnlyList<SupporterDto> Supporters,
+    GuideDto Guide);
+
+public sealed record SpotlightDto(string PlayerId, GiftTier Tier);
+
+public sealed record SupporterDto(string Username, long Diamonds);
+
+/// <summary>Reglas que la pantalla explica al público.</summary>
+public sealed record GuideDto(
+    int LikesPerBoost,
+    int BigGiftDiamonds,
+    int LegendaryGiftDiamonds,
+    double FinalSprintFactor);
 
 public sealed record RacerDto(
     string Id,
@@ -30,16 +54,19 @@ public sealed record RacerDto(
     int Position,
     RacerStatus Status,
     bool Boosting,
+    bool Gold,
     double? FinishTime);
 
 public sealed record FeedEntryDto(string Id, LiveEventType Type, string Username, GiftSummary? Gift);
 
-public sealed record GiftSummary(string Name, int Count);
+public sealed record GiftSummary(string Name, int Count, GiftTier Tier);
 
 internal static class SnapshotMapper
 {
+    private const int SupporterCount = 3;
+
     /// <param name="startMs">Arranque del servidor: evita repetir identificadores tras reiniciarlo.</param>
-    public static RaceSnapshot ToSnapshot(this LiveSession session, long startMs, double raceSeconds)
+    public static RaceSnapshot ToSnapshot(this LiveSession session, long startMs, RaceRules rules)
     {
         var race = session.Race;
         return new RaceSnapshot(
@@ -48,9 +75,23 @@ internal static class SnapshotMapper
             race.Status,
             startMs + (long)Math.Round(session.ElapsedSeconds * 1000),
             Math.Round(race.RemainingSeconds, 2),
-            [.. race.Ranking.Select(r => ToDto(r, race.Status, raceSeconds))],
-            [.. session.Feed.Select(e => ToDto(e, startMs))]);
+            [.. race.Ranking.Select(r => ToDto(r, race.Status, rules.RaceSeconds))],
+            [.. session.Feed.Select(e => ToDto(e, startMs))],
+            ToInteraction(session, rules));
     }
+
+    private static InteractionDto ToInteraction(LiveSession session, RaceRules rules) => new(
+        Math.Min(session.CrowdLikes, rules.CrowdLikeGoal),
+        rules.CrowdLikeGoal,
+        session.IsCrowdBoosting,
+        session.Race.IsFinalSprint,
+        session.Spotlight is { } spotlight ? new SpotlightDto(spotlight.PlayerId.ToString(), spotlight.Tier) : null,
+        [.. session.Race.TopSupporters(SupporterCount).Select(r => new SupporterDto(r.Player.Username, r.Diamonds))],
+        new GuideDto(
+            rules.LikesPerBoost,
+            rules.BigGiftDiamonds,
+            rules.LegendaryGiftDiamonds,
+            rules.FinalSprintFactor));
 
     private static RacerDto ToDto(RacePlayer racer, RaceStatus race, double raceSeconds)
     {
@@ -65,6 +106,7 @@ internal static class SnapshotMapper
             racer.Position,
             StatusOf(racer, race),
             racer.IsBoosting,
+            racer.IsGold,
             finished ? raceSeconds : null);
     }
 
@@ -80,5 +122,5 @@ internal static class SnapshotMapper
         $"{startMs}-{entry.Id}",
         entry.Type,
         entry.Username,
-        entry.GiftName is null ? null : new GiftSummary(entry.GiftName, entry.GiftCount));
+        entry.GiftName is null ? null : new GiftSummary(entry.GiftName, entry.GiftCount, entry.Tier));
 }

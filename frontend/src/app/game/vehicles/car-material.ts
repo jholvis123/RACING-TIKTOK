@@ -21,7 +21,8 @@ export function createCarMaterial(
     '#include <common>': FRAGMENT_COMMON,
     '#include <color_fragment>': colorFragment(kind === 'body'),
     '#include <roughnessmap_fragment>': 'float roughnessFactor = vFinish.y;',
-    '#include <metalnessmap_fragment>': 'float metalnessFactor = vFinish.z;',
+    '#include <metalnessmap_fragment>':
+      'float metalnessFactor = mix(vFinish.z, 0.9, vState.z * isPaint);',
     '#include <emissivemap_fragment>': EMISSIVE_FRAGMENT,
   };
   if (hasClearcoat) {
@@ -41,10 +42,10 @@ export function createCarMaterial(
         #include <common>
         attribute vec4 aFinish;
         attribute vec3 aTint, iColor, iAccent;
-        attribute vec2 iState;
+        attribute vec3 iState;
         varying vec4 vFinish;
         varying vec3 vTint, vPaint, vAccent, vLocal, vLocalNormal;
-        varying vec2 vState;`,
+        varying vec3 vState;`,
       '#include <begin_vertex>': /* glsl */ `
         #include <begin_vertex>
         vFinish = aFinish; vTint = aTint; vPaint = iColor; vAccent = iAccent;
@@ -61,7 +62,7 @@ const FRAGMENT_COMMON = /* glsl */ `
   uniform float uTailLights, uCarGlow;
   varying vec4 vFinish;
   varying vec3 vTint, vPaint, vAccent, vLocal, vLocalNormal;
-  varying vec2 vState; // x: turbo, y: freno
+  varying vec3 vState; // x: turbo, y: freno, z: dorado
   float seamLine(float d, float w) {
     float a = fwidth(d) + 1e-5;
     return 1.0 - smoothstep(w, w + a * 1.5, abs(d));
@@ -73,7 +74,7 @@ const EMISSIVE_FRAGMENT = /* glsl */ `
   {
     float facing = 1.0 - abs(dot(normalize(vViewPosition), normal));
     totalEmissiveRadiance += (uRimLight + vPaint * vState.x * 0.5) * pow(facing, 3.5) * isPaint
-      + base * isPaint * uCarGlow;
+      + base * isPaint * (uCarGlow + vState.z * 0.5);
   }`;
 
 /** Franjas y juntas de paneles dibujadas en el shader: detalle sin triángulos. */

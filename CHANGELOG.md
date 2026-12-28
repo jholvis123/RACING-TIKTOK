@@ -1,5 +1,14 @@
 # Cambios
 
+## Más formas de participar
+
+- Los likes cuentan: aceleran el coche propio y llenan una barra que da turbo a todos.
+- Los regalos grandes llevan la cámara a quien los envía. Los mayores dan un coche dorado.
+- Recta final con impulso doble.
+- La pantalla explica cómo participar y el podio agradece a quienes más apoyaron.
+- La lista de eventos muestra dos en lugar de tres.
+- Los coches ya no salen amarillos ni naranja claro, para que el dorado se distinga.
+
 ## Fase 10: seguridad y despliegue
 
 - Límites de peticiones, conexiones y tamaño.
