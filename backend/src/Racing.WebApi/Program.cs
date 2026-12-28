@@ -14,6 +14,7 @@ if (builder.Environment.IsLive())
 {
     builder.Configuration.AddUserSecrets<Program>();
 }
+builder.AddServerLimits();
 builder.Services.AddRacing(builder.Configuration, builder.Environment);
 builder.Services.AddProblemDetails();
 builder.Services.ConfigureHttpJsonOptions(json => json.SerializerOptions.Converters.Add(enums));
@@ -26,6 +27,7 @@ if (builder.Environment.IsDevelopment())
 }
 
 var app = builder.Build();
+app.UseSecurityHeaders();
 app.UseExceptionHandler(new ExceptionHandlerOptions
 {
     StatusCodeSelector = error =>
@@ -34,6 +36,7 @@ app.UseExceptionHandler(new ExceptionHandlerOptions
 app.UseStatusCodePages();
 app.UseScreen();
 app.UseAuthentication();
+app.UseRateLimiter(); // Después: distingue al Bridge y también cuenta las claves incorrectas.
 app.UseAuthorization();
 app.MapGet("/health", () => Results.Ok());
 app.MapRaces();

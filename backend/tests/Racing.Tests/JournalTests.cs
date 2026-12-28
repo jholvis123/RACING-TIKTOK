@@ -12,6 +12,13 @@ public class JournalTests
     private SessionHost Host() =>
         new SessionRegistry(["s1"], TestData.Rules, TestData.Straight, journal, TimeProvider.System).Find("s1")!;
 
+    private JournalWriterService Writer(StubStore store, int retentionDays = 3, TimeProvider? clock = null) => new(
+        journal,
+        store,
+        new RacingOptions { RetentionDays = retentionDays },
+        clock ?? TimeProvider.System,
+        NullLogger<JournalWriterService>.Instance);
+
     private List<JournalEntry> Entries()
     {
         var entries = new List<JournalEntry>();
@@ -67,8 +74,7 @@ public class JournalTests
         var store = new StubStore();
         var host = Host();
         for (var i = 0; i < 1200; i++) host.Handle(TestData.Event(LiveEventType.Comment, $"u{i % 50}"));
-        using var writer = new JournalWriterService(
-            journal, store, TimeProvider.System, NullLogger<JournalWriterService>.Instance);
+        using var writer = Writer(store);
         await writer.StartAsync(default);
         await writer.StopAsync(default);
         Assert.Equal(1201, store.Saved.Count);
@@ -80,8 +86,7 @@ public class JournalTests
     {
         var store = new StubStore { FailuresLeft = 1 };
         Host().Handle(TestData.Event(LiveEventType.Join, "ana"));
-        using var writer = new JournalWriterService(
-            journal, store, TimeProvider.System, NullLogger<JournalWriterService>.Instance);
+        using var writer = Writer(store);
         await writer.StartAsync(default);
         await writer.StopAsync(default);
         Assert.Equal(2, store.Saved.Count);
@@ -92,11 +97,49 @@ public class JournalTests
     {
         var store = new StubStore { FailuresLeft = int.MaxValue };
         Host().Handle(TestData.Event(LiveEventType.Join, "ana"));
-        using var writer = new JournalWriterService(
-            journal, store, TimeProvider.System, NullLogger<JournalWriterService>.Instance);
+        using var writer = Writer(store);
         await writer.StartAsync(default);
         using var limit = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
         await writer.StopAsync(limit.Token).WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Empty(store.Saved);
+    }
+
+    [Theory]
+    [InlineData(3, 1)]
+    [InlineData(0, 0)] // Cero: conservar siempre.
+    public async Task Borra_lo_antiguo_al_arrancar_segun_el_plazo_y_no_en_cada_lote(int days, int expected)
+    {
+        var store = new StubStore();
+        var host = Host();
+        for (var i = 0; i < 1200; i++) host.Handle(TestData.Event(LiveEventType.Comment, "ana"));
+        using var writer = Writer(store, days);
+        await writer.StartAsync(default);
+        await writer.StopAsync(default);
+        Assert.Equal(expected, store.Purges.Count);
+        Assert.All(store.Purges, before => Assert.Equal(days, (DateTimeOffset.UtcNow - before).TotalDays, 1));
+    }
+
+    [Fact]
+    public async Task Sigue_borrando_cada_hora_aunque_no_haya_actividad()
+    {
+        var store = new StubStore();
+        using var writer = Writer(store, clock: new FastClock());
+        await writer.StartAsync(default);
+        for (var i = 0; i < 200 && store.Purges.Count < 3; i++) await Task.Delay(50);
+        await writer.StopAsync(default);
+        Assert.InRange(store.Purges.Count, 3, int.MaxValue);
+        Assert.True(store.Purges[1] - store.Purges[0] >= TimeSpan.FromHours(1));
+    }
+
+    /// <summary>Una hora pasa en una décima de segundo.</summary>
+    private sealed class FastClock : TimeProvider
+    {
+        private const int Speed = 36_000;
+        private readonly DateTimeOffset start = System.GetUtcNow();
+
+        public override DateTimeOffset GetUtcNow() => start + ((System.GetUtcNow() - start) * Speed);
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan due, TimeSpan period) =>
+            base.CreateTimer(callback, state, due < TimeSpan.Zero ? due : due / Speed, period);
     }
 }

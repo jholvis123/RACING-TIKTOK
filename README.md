@@ -2,7 +2,7 @@
 
 Juego de carreras 3D en vertical (9:16) para transmitir en TikTok LIVE Studio. Cada espectador tendrá su coche y podrá impulsarlo con regalos.
 
-**Estado:** Fase 9. El motor de carrera funciona en el servidor, guarda los resultados en SQL Server y se prueba con un simulador. El Bridge que lo conecta con TikTok está hecho, pero falta probarlo con un LIVE real, igual que la captura en LIVE Studio.
+**Estado:** Fase 10, la última prevista. El motor de carrera funciona en el servidor, guarda los resultados en SQL Server y se prueba con un simulador. El Bridge que lo conecta con TikTok está hecho, pero falta probarlo con un LIVE real, igual que la captura en LIVE Studio.
 
 ## Requisitos
 
@@ -76,6 +76,7 @@ Si cambias el circuito en `circuit.ts`, ejecuta `npm run track:export`.
 - [Arquitectura](ARCHITECTURE.md)
 - [API](API.md)
 - [Transmitir con LIVE Studio](LIVE_STUDIO.md)
+- [Despliegue](DEPLOYMENT.md)
 - [Integración con TikTok](TIKTOK_INTEGRATION.md)
 - [Base de datos](DATABASE.md)
 - [SignalR](SIGNALR_EVENTS.md)

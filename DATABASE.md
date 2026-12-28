@@ -18,7 +18,13 @@ SQL Server con Entity Framework Core 10. El esquema se define en `backend/src/Ra
 - `GiftCount` es el total acumulado de la racha hasta ese aviso; no se deben sumar los avisos de una misma `StreakId`.
 - Las carreras sin participantes no se guardan.
 
-`Players` y `LiveEvents` contienen datos de espectadores y crecen con cada LIVE. El plazo de conservación está por decidir (Fase 10).
+## Datos de espectadores
+
+Se guardan su identificador y nombre públicos de TikTok, y sus entradas, seguimientos, comentarios (sin el texto) y regalos.
+
+Al arrancar y cada hora se borran los sucesos con más de 3 días y los datos de quien no aparece desde entonces. Las carreras y sus puestos se conservan; en lugar del nombre queda «Espectador». Si esa persona vuelve, cuenta como nueva.
+
+El plazo se cambia con `Racing:RetentionDays`; con 0 no se borra nada. Con el servidor apagado no hay limpieza: lo vencido se borra al volver a arrancarlo.
 
 ## Cómo se guarda
 

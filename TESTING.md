@@ -2,12 +2,33 @@
 
 ## Automáticas
 
-- `dotnet test`: 66 pruebas, 5 de ellas contra SQL Server real, de duración, clasificación, determinismo, regalos, rachas, duplicados, reconexión, aislamiento entre sesiones, validación, persistencia, claves de acceso, sucesos del Bridge, avisos, SignalR y ausencia del simulador en producción.
+- `dotnet test`: 72 pruebas, 6 de ellas contra SQL Server real, de duración, clasificación, determinismo, regalos, rachas, duplicados, reconexión, aislamiento entre sesiones, validación, persistencia, claves de acceso, sucesos del Bridge, avisos, SignalR, límites de uso, borrado de datos antiguos y ausencia del simulador en producción.
 - `npm test -- --watch=false`: 72 pruebas de HUD, conexión, etiquetas, trazado, interpolación, carriles, cámara, escena, coche, turbo, shaders, liberación de recursos y bucle.
 
 - `pytest`, en `bridge/`: 31 pruebas de interpretación de mensajes, reconexión, duplicados, cola, configuración y errores. Los mensajes se construyen con las clases de TikTokLive y pasan por su bucle de lectura real.
 
-Dos de las pruebas del Bridge usan un servidor real y se omiten si no se definen `RACING_TEST_URL` y `RACING_TEST_KEY`, su `Racing:BridgeKey`.
+Dos de las pruebas del Bridge usan un servidor real en desarrollo, sin clave de pantalla, y se omiten si no se definen `RACING_TEST_URL` y `RACING_TEST_KEY`, su `Racing:BridgeKey`.
+
+## Seguridad y despliegue (Fase 10)
+
+Servidor publicado con `dotnet publish`, en modo `Production`, con SQL Server 2022, un usuario solo con lectura y escritura, y Caddy con HTTPS delante:
+
+| Caso | Resultado |
+|---|---|
+| Arrancar sin tablas | Se niega |
+| `migracion.sql` sobre una base de datos vacía | Correcto |
+| Pantalla en Chromium por HTTPS con la política de contenido | Correcta, sin errores en consola |
+| Enviar sucesos sin clave, o con la de pantalla | 401 y 403 |
+| Petición de 2 MB | 413 |
+| 150 lotes del Bridge a la vez | 45 aceptados, 105 con 429 |
+| Incrustar la pantalla en otra página | El navegador lo bloquea |
+| Datos con 100 días de antigüedad | Borrados: 20 espectadores y 20 sucesos |
+| Claves en el registro del servidor | No aparecen |
+| Claves o contraseñas en el historial de Git | No se encontraron |
+
+Vulnerabilidades conocidas a 28 de diciembre de 2026: ninguna en el servidor, el Bridge ni la pantalla que se entrega. `npm audit` señala 18 en las herramientas de compilación, que no forman parte del juego. Corregirlas exige Angular 22.
+
+No se ha probado en un servidor Windows, con un dominio y certificado públicos ni como servicio del sistema.
 
 ## Rendimiento y carga (Fase 9)
 

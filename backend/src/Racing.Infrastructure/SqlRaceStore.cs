@@ -8,6 +8,12 @@ namespace Racing.Infrastructure;
 
 internal sealed class SqlRaceStore(IDbContextFactory<RacingDbContext> contexts) : IRaceStore
 {
+    private const string RemovedProvider = "eliminado";
+    private const string RemovedName = "Espectador";
+
+    /// <summary>Por debajo de 5000 filas, SQL Server no bloquea la tabla entera.</summary>
+    private const int PurgeBatch = 2000;
+
     private static readonly Expression<Func<RaceEntity, RaceSummary>> ToSummary = race => new RaceSummary(
         race.Id,
         race.SessionId,
@@ -61,6 +67,37 @@ internal sealed class SqlRaceStore(IDbContextFactory<RacingDbContext> contexts) 
         await SaveRacesAsync(db, races, players, cancellation);
         await SaveEventsAsync(db, events, players, cancellation);
         await db.SaveChangesAsync(cancellation); // Una sola transacción.
+    }
+
+    public async Task<PurgeReport> PurgeAsync(DateTimeOffset before, CancellationToken cancellation)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellation);
+        int events = 0, deleted;
+        do
+        {
+            deleted = await db.Events
+                .Where(e => e.ReceivedAt < before)
+                .OrderBy(e => e.Id)
+                .Take(PurgeBatch)
+                .ExecuteDeleteAsync(cancellation);
+            events += deleted;
+        }
+        while (deleted == PurgeBatch);
+
+        var gone = db.Players.Where(p => p.LastSeenAt < before && p.Provider != RemovedProvider);
+        var players = await gone
+            .Where(p => !db.Results.Any(r => r.PlayerId == p.Id) && !db.Events.Any(e => e.PlayerId == p.Id))
+            .ExecuteDeleteAsync(cancellation);
+        await db.Results
+            .Where(r => gone.Any(p => p.Id == r.PlayerId))
+            .ExecuteUpdateAsync(result => result.SetProperty(r => r.Username, RemovedName), cancellation);
+        players += await gone.ExecuteUpdateAsync(
+            player => player
+                .SetProperty(p => p.Provider, RemovedProvider)
+                .SetProperty(p => p.ExternalId, p => p.Id.ToString())
+                .SetProperty(p => p.Username, RemovedName),
+            cancellation);
+        return new PurgeReport(players, events);
     }
 
     public async Task<RaceSummary?> FindRaceAsync(Guid raceId, CancellationToken cancellation)

@@ -3,6 +3,9 @@ using Racing.Domain;
 namespace Racing.Application;
 
 /// <summary>Almacén permanente de carreras, resultados y sucesos.</summary>
+/// <summary>Cuántos espectadores dejaron de ser identificables y cuántos sucesos se borraron.</summary>
+public sealed record PurgeReport(int Players, int Events);
+
 public interface IRaceStore
 {
     /// <summary>
@@ -12,6 +15,12 @@ public interface IRaceStore
 
     /// <summary>Guarda todo o nada. Repetir la llamada con las mismas anotaciones no duplica datos.</summary>
     Task SaveAsync(IReadOnlyList<JournalEntry> entries, CancellationToken cancellation);
+
+    /// <summary>
+    /// Borra los sucesos anteriores a la fecha y los datos de quien no aparece desde entonces. Las carreras
+    /// y sus puestos se conservan, sin su nombre. No debe coincidir con <see cref="SaveAsync"/>.
+    /// </summary>
+    Task<PurgeReport> PurgeAsync(DateTimeOffset before, CancellationToken cancellation);
 
     Task<RaceSummary?> FindRaceAsync(Guid raceId, CancellationToken cancellation);
 

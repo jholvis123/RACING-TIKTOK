@@ -309,4 +309,37 @@ public class ApiTests
         var unknown = await client.PostAsJsonAsync(Actions, new { action = "TRAMPA" });
         Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
     }
+
+    [Fact]
+    public async Task Insistir_con_claves_incorrectas_se_frena_sin_afectar_al_bridge()
+    {
+        await using var server = Server("Production", new StubStore());
+        using var intruder = server.CreateClient();
+        intruder.DefaultRequestHeaders.Authorization = new("Bearer", "clave-incorrecta");
+        var codes = new List<HttpStatusCode>();
+        for (var i = 0; i < 300 && !codes.Contains(HttpStatusCode.TooManyRequests); i++)
+        {
+            codes.Add((await intruder.GetAsync("/api/races/active")).StatusCode);
+        }
+        Assert.Equal(HttpStatusCode.Unauthorized, codes[0]);
+        Assert.Equal(HttpStatusCode.TooManyRequests, codes[^1]);
+
+        using var bridge = server.CreateClient();
+        bridge.DefaultRequestHeaders.Authorization = new("Bearer", BridgeKey);
+        var join = new { eventId = "1", provider = "p", type = "JOIN", userId = "u", username = "Ana", timestamp = DateTimeOffset.UtcNow };
+        Assert.Equal(HttpStatusCode.OK, (await bridge.PostAsJsonAsync(Events, new[] { join })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Toda_respuesta_lleva_las_cabeceras_de_seguridad()
+    {
+        await using var server = Server("Production", new StubStore());
+        using var client = server.CreateClient();
+        foreach (var path in new[] { "/health", "/api/races/active", "/no-existe" })
+        {
+            var headers = (await client.GetAsync(path)).Headers;
+            Assert.Contains("script-src 'self';", Assert.Single(headers.GetValues("Content-Security-Policy")));
+            Assert.Equal("nosniff", Assert.Single(headers.GetValues("X-Content-Type-Options")));
+        }
+    }
 }
