@@ -75,6 +75,9 @@ EventSource (TikTokLive) ─> Supervisor ─> EventSender (cola) ─> POST /api/
 - **Flota instanciada.** Todos los coches comparten 5 mallas; el color, el turbo y el freno van por instancia. Entrar o salir solo crea o libera una etiqueta. Los 28 más cercanos llevan todo el detalle; el resto, o a más de 55 m, un modelo de 964 triángulos.
 - **Ambientes como datos.** Un ambiente es un objeto `Theme`; sus valores llegan a los shaders por uniformes compartidos. Los reflejos de la pintura se generan a partir de su cielo.
 - **Dos calidades.** `alta` añade resplandor y acabado final; `baja` los omite. Las etiquetas se dibujan después para que sigan nítidas.
+- **Calidad automática.** Por debajo de 27 FPS durante 8 s se baja un paso: sin efectos, 75 % y 60 % de resolución. No sube sola, para que el LIVE no alterne entre dos aspectos. El umbral es menor que 30 porque hay fuentes de captura limitadas a 30 FPS. Se ajusta en `scene-config.ts`.
+- **De delante hacia atrás.** Los coches se dibujan antes que la pista, y el suelo y el cielo al final. Así no se calculan píxeles ocultos.
+- **Corte de conexión a los 5 s.** Sin noticias del servidor en ese tiempo, la pantalla se reconecta.
 - **Materiales ampliados.** `patchShader` modifica los materiales de Three.js y falla de forma visible si una versión nueva cambia sus fragmentos.
 - **`dev/` solo existe en desarrollo.** `angular.json` añade su ruta mediante `fileReplacements`.
 - **HUD en unidades `cqw`.** Escala con el ancho del escenario y conserva el diseño en cualquier resolución 9:16.

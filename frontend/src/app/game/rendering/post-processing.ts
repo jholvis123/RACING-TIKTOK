@@ -13,6 +13,7 @@ export class PostProcessing {
   private readonly composer: EffectComposer;
   private readonly bloom: UnrealBloomPass;
   private readonly finish: ShaderPass;
+  private effects = true;
 
   constructor(renderer: WebGLRenderer, scene: Scene, camera: Camera, theme: Theme) {
     const target = new WebGLRenderTarget(8, 8, { type: HalfFloatType, samples: 4 });
@@ -47,9 +48,15 @@ export class PostProcessing {
     this.bloom.setSize((width * pixelRatio) / 2, (height * pixelRatio) / 2);
   }
 
+  /** Sin efectos conserva el suavizado y el color, y quita lo más costoso. */
+  setEffects(enabled: boolean): void {
+    this.bloom.enabled = enabled;
+    this.effects = enabled;
+  }
+
   render(dt: number, boost: number): void {
     const { uBoost, uTime } = this.finish.uniforms;
-    uBoost.value = boost;
+    uBoost.value = this.effects ? boost : 0;
     uTime.value = (uTime.value + dt) % 10;
     this.composer.render(dt);
   }

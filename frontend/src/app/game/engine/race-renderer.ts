@@ -14,10 +14,18 @@ import { SnapshotInterpolator } from '../state/snapshot-interpolator';
 import { THEMES } from '../theme/theme';
 import { createCircuit } from '../track/circuit';
 import { createSky } from '../track/sky';
+import { AdaptiveQuality } from './adaptive-quality';
 import { disposeTree } from './dispose';
 import { GameLoop } from './game-loop';
 import { RaceWorld } from './race-world';
 import { RenderOptions } from './render-options';
+
+/** Lo que se dibuja de verdad, tras los ajustes de la calidad automática. */
+export interface RenderOutput {
+  readonly width: number;
+  readonly height: number;
+  readonly effects: boolean;
+}
 
 export interface RenderStats {
   readonly racers: number;
@@ -34,6 +42,8 @@ export class RaceRenderer {
   private readonly postProcessing: PostProcessing | null;
   private readonly reflections: WebGLRenderTarget;
   private readonly interpolator = new SnapshotInterpolator();
+  private readonly quality: AdaptiveQuality;
+  private size = { width: 0, height: 0 };
   private readonly loop = new GameLoop((dt, now) => this.renderFrame(dt, now));
 
   constructor(
@@ -41,6 +51,7 @@ export class RaceRenderer {
     private readonly options: RenderOptions,
   ) {
     const theme = THEMES[options.theme];
+    this.quality = new AdaptiveQuality(options.quality === 'baja' ? 1 : 0);
     this.renderer = new WebGLRenderer({
       canvas,
       antialias: options.quality === 'baja', // Con efectos, el suavizado lo aplica su búfer.
@@ -58,6 +69,11 @@ export class RaceRenderer {
       options.quality === 'alta'
         ? new PostProcessing(this.renderer, this.world.scene, this.world.chase.camera, theme)
         : null;
+  }
+
+  get output(): RenderOutput {
+    const { width, height } = this.renderer.domElement;
+    return { width, height, effects: this.quality.step.effects };
   }
 
   get stats(): RenderStats {
@@ -83,8 +99,10 @@ export class RaceRenderer {
     if (width === 0 || height === 0) {
       return;
     }
+    this.size = { width, height };
     const maxRatio = this.options.quality === 'alta' ? RENDER.maxPixelRatio : 1;
-    const pixelRatio = Math.min(globalThis.devicePixelRatio, maxRatio);
+    const pixelRatio =
+      Math.min(globalThis.devicePixelRatio, maxRatio) * this.quality.step.resolution;
     this.renderer.setPixelRatio(pixelRatio);
     this.renderer.setSize(width, height, false);
     this.postProcessing?.resize(width, height, pixelRatio);
@@ -99,7 +117,17 @@ export class RaceRenderer {
     this.renderer.dispose();
   }
 
+  private lowerQuality(): void {
+    const { effects, resolution } = this.quality.step;
+    console.warn(`Imagen poco fluida: efectos ${effects}, resolución ${resolution}`);
+    this.postProcessing?.setEffects(effects);
+    this.resize(this.size.width, this.size.height);
+  }
+
   private renderFrame(dt: number, now: number): void {
+    if (this.quality.observe(now)) {
+      this.lowerQuality();
+    }
     this.world.update(this.interpolator.sample(now), dt);
     this.renderer.info.reset();
     if (this.postProcessing) {

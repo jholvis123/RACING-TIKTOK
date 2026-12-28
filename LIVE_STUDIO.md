@@ -68,8 +68,8 @@ http://localhost:5080/?ensayo=si#clave=clave-1
 
 Verás los FPS, el mínimo alcanzado, la resolución real y, en rojo, las franjas que el juego supone tapadas por TikTok. Haz un LIVE de prueba y míralo desde un móvil:
 
-- **Resolución:** debe indicar 1080×1920 en las opciones A y B.
-- **Fluidez:** si baja de 30 FPS, añade `calidad=baja`: `?ensayo=si&calidad=baja`.
+- **Resolución:** debe empezar en 1080×1920 en las opciones A y B.
+- **Fluidez:** si no llega a 27 FPS, la pantalla quita primero los efectos y luego reduce la resolución. Déjala un minuto y apunta en qué se queda. Para empezar ya sin efectos, usa `?ensayo=si&calidad=baja`. Recargar vuelve a la calidad inicial.
 - **Franjas:** compáralas con el perfil y el chat reales. Se ajustan con `--safe-top` y `--safe-bottom` en `broadcast.css`.
 
 **Quita `ensayo=si` antes del LIVE de verdad.**
@@ -79,6 +79,7 @@ Con las franjas estimadas, el chat taparía parte del coche protagonista. La cá
 ## Durante el LIVE
 
 - Desactiva la suspensión del PC y de la pantalla.
+- Si se corta la conexión, la pantalla avisa a los 5 s y se recupera sola.
 - Si el servidor se reinicia, la pantalla se reconecta sola. La carrera en curso se cancela y empieza otra.
 - Si falla la tarjeta gráfica, la pantalla avisa y se recarga a los 5 s. La carrera sigue en el servidor.
 - El juego no tiene sonido.

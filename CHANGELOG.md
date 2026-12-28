@@ -1,5 +1,11 @@
 # Cambios
 
+## Fase 9: optimización y carga
+
+- La pantalla baja sola la calidad si el equipo no alcanza 27 FPS.
+- Dibujar la escena cuesta un 7 % menos, con la misma imagen.
+- Un corte silencioso de la conexión se detecta en 5 s en lugar de 30.
+
 ## Fase 8: TikTok LIVE Studio
 
 - El servidor entrega la pantalla definitiva, con un modo `live` para transmitir desde el PC.

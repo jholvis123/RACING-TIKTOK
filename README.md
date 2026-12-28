@@ -2,7 +2,7 @@
 
 Juego de carreras 3D en vertical (9:16) para transmitir en TikTok LIVE Studio. Cada espectador tendrá su coche y podrá impulsarlo con regalos.
 
-**Estado:** Fase 8. El motor de carrera funciona en el servidor, guarda los resultados en SQL Server y se prueba con un simulador. El Bridge que lo conecta con TikTok está hecho, pero falta probarlo con un LIVE real, igual que la captura en LIVE Studio.
+**Estado:** Fase 9. El motor de carrera funciona en el servidor, guarda los resultados en SQL Server y se prueba con un simulador. El Bridge que lo conecta con TikTok está hecho, pero falta probarlo con un LIVE real, igual que la captura en LIVE Studio.
 
 ## Requisitos
 
@@ -34,7 +34,7 @@ Parámetros de la pantalla:
 
 - `?sesion=principal`. Las sesiones se definen en `appsettings.json`.
 - `?ambiente=atardecer|noche|dia`. Predeterminado: `atardecer`.
-- `?calidad=alta|baja`. Usa `baja` si la escena no va fluida.
+- `?calidad=alta|baja`. Predeterminado: `alta`. Si el equipo no llega a 27 FPS, la pantalla baja sola la calidad.
 - `?ensayo=si`. Muestra los FPS, la resolución y las franjas que tapa TikTok.
 - `#clave=...`, al final del enlace. Solo hace falta si el servidor tiene una clave de pantalla, ver [API](API.md#acceso).
 

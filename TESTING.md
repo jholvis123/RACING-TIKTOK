@@ -3,11 +3,48 @@
 ## Automáticas
 
 - `dotnet test`: 66 pruebas, 5 de ellas contra SQL Server real, de duración, clasificación, determinismo, regalos, rachas, duplicados, reconexión, aislamiento entre sesiones, validación, persistencia, claves de acceso, sucesos del Bridge, avisos, SignalR y ausencia del simulador en producción.
-- `npm test -- --watch=false`: 69 pruebas de HUD, conexión, etiquetas, trazado, interpolación, carriles, cámara, escena, coche, turbo, shaders, liberación de recursos y bucle.
+- `npm test -- --watch=false`: 72 pruebas de HUD, conexión, etiquetas, trazado, interpolación, carriles, cámara, escena, coche, turbo, shaders, liberación de recursos y bucle.
 
 - `pytest`, en `bridge/`: 31 pruebas de interpretación de mensajes, reconexión, duplicados, cola, configuración y errores. Los mensajes se construyen con las clases de TikTokLive y pasan por su bucle de lectura real.
 
 Dos de las pruebas del Bridge usan un servidor real y se omiten si no se definen `RACING_TEST_URL` y `RACING_TEST_KEY`, su `Racing:BridgeKey`.
+
+## Rendimiento y carga (Fase 9)
+
+Equipo: contenedor Linux con 4 núcleos y 15 GB, **sin GPU**. Los FPS de aquí no predicen los de un PC con tarjeta gráfica.
+
+### Coste de la imagen
+
+Un fotograma en calidad alta con 200 coches, a 540×960 y con WebGL por software: 222 ms. Ahorro al quitar cada parte, medida por separado:
+
+| Parte | Ahorro |
+|---|---|
+| Pista y suelo | 37 % |
+| Efectos y suavizado | 35 % |
+| Coches | 25 % |
+| Sombras | 12 % |
+| Entorno | 11 % |
+
+Cambiar el orden de dibujo bajó el coste de 164 a 153 ms, medido sin el acabado final. Entre ambas imágenes solo variaron 3 valores de color de 2 millones.
+
+La calidad automática recorrió todos sus pasos en este equipo y pasó de 5 a 12 FPS.
+
+### Carga
+
+Modo `live`, SQL Server, sucesos por la entrada del Bridge (10 regalos por segundo) y pantalla a 180×320:
+
+| Jugadores | Red | Respuesta (p95) | Del suceso a la pantalla | JavaScript por fotograma | CPU del servidor (de un núcleo) |
+|---|---|---|---|---|---|
+| 1 | 12 kB/s | 5,1 ms | 131 ms | 1,8 ms | 63 % |
+| 10 | 28 kB/s | 4,0 ms | 170 ms | 1,9 ms | 22 % |
+| 25 | 55 kB/s | 2,6 ms | 184 ms | 1,5 ms | 6 % |
+| 50 | 102 kB/s | 3,5 ms | 115 ms | 1,6 ms | 6 % |
+| 100 | 197 kB/s | 3,1 ms | 173 ms | 1,8 ms | 6 % |
+| 200 | 381 kB/s | 2,5 ms | 317 ms | 2,2 ms | 5 % |
+
+El orden de la tabla es el de la medición. La CPU alta del principio baja en segundos con más jugadores, así que no depende de ellos; lo más probable es que sea el calentamiento de .NET.
+
+El motor aceptó 186.000 sucesos por segundo durante 8 s. A ese ritmo la base de datos no da abasto: el historial descartó lo que no cabía en la cola y lo registró como error. La carrera no se vio afectada.
 
 ## Transmisión (Fase 8)
 
