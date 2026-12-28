@@ -67,6 +67,23 @@ El orden de la tabla es el de la medición. La CPU alta del principio baja en se
 
 El motor aceptó 186.000 sucesos por segundo durante 8 s. A ese ritmo la base de datos no da abasto: el historial descartó lo que no cabía en la cola y lo registró como error. La carrera no se vio afectada.
 
+### Resistencia de una hora
+
+Con el código de la Fase 9: 61 minutos en modo `live` con 200 coches, unos 8 sucesos por segundo y pantalla en calidad baja a 180×320. A mitad de la prueba se cortó la red de la pantalla 40 s y después se detuvo SQL Server 25 s.
+
+| Medida | Resultado |
+|---|---|
+| Carreras | 18 terminadas, con sus 200 puestos cada una |
+| Memoria de la pantalla | De 10,5 a 11,3 MB; estable en 11,2 MB durante los últimos 25 minutos |
+| Memoria del servidor | Entre 189 y 208 MB |
+| Objetos 3D | Geometría y sombreadores constantes. Las texturas suben hasta 217 y se detienen: cada nombre se dibuja la primera vez que se ve |
+| Corte de red | Reconexión automática, sin recargar la página |
+| Caída de SQL Server | La carrera siguió. Se guardó todo al volver |
+| Sucesos enviados y guardados | 29.347 y 29.347 |
+| Sucesos repetidos a propósito | 2.790, todos ignorados |
+| Unidades de regalo enviadas y guardadas | 21.820 y 21.820 |
+| Diferencia del cronómetro con el servidor | 1,2 s como máximo, incluido el redondeo a segundos |
+
 ## Transmisión (Fase 8)
 
 **No se ha probado en LIVE Studio ni con GPU.** Recorrido en Chromium con la pantalla definitiva, el modo `live`, SQL Server y sucesos enviados por la entrada del Bridge:
@@ -167,4 +184,4 @@ Memoria: con 3.220 altas de jugadores con turbo, las geometrías (33) y las text
 - FPS en el equipo de transmisión, en calidad alta y baja. **Estas cifras no demuestran que se soporten 200 jugadores.**
 - Captura en TikTok LIVE Studio y zonas que tapa su interfaz.
 - Franjas que tapa TikTok, con el modo de ensayo.
-- Resistencia de 30 y 60 minutos, y cualquier duración en el equipo de transmisión.
+- Resistencia en el equipo de transmisión.
