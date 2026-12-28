@@ -6,19 +6,30 @@ using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Racing.Application;
 
 namespace Racing.Tests;
 
 public class ApiTests
 {
+    private const string AdminKey = "clave-de-prueba-con-32-caracteres-o-mas";
     private const string Actions = "/api/dev/sessions/principal/actions";
 
-    private static WebApplicationFactory<Program> Server(string environment = "Development") =>
+    private static WebApplicationFactory<Program> Server(string environment = "Development", IRaceStore? store = null) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
         {
             host.UseEnvironment(environment);
+            host.UseSetting("ConnectionStrings:Racing", "");
             host.UseSetting("Racing:Rules:CountdownSeconds", "0.2");
             host.UseSetting("Racing:Rules:RaceSeconds", "2");
+            host.UseSetting("Racing:AdminKey", AdminKey);
+            if (store is not null)
+            {
+                host.UseSetting("ConnectionStrings:Racing", "Server=sin-uso");
+                host.ConfigureTestServices(services => services.AddSingleton(store));
+            }
         });
 
     private static HubConnection Connect(WebApplicationFactory<Program> server) =>
@@ -52,7 +63,7 @@ public class ApiTests
     [Fact]
     public async Task El_simulador_no_existe_en_produccion()
     {
-        await using var server = Server("Production");
+        await using var server = Server("Production", new StubStore());
         using var client = server.CreateClient();
         var action = await client.PostAsJsonAsync(Actions, new { action = "JOIN" });
         Assert.Equal(HttpStatusCode.NotFound, action.StatusCode);
@@ -95,6 +106,40 @@ public class ApiTests
         await Act(client, new { action = "JOIN", count = 5 });
         var snapshot = await WaitFor(connection, _ => true);
         Assert.Equal(0, snapshot.GetProperty("racers").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Produccion_no_arranca_sin_base_de_datos()
+    {
+        await using var server = Server("Production");
+        Assert.Throws<InvalidOperationException>(() => server.CreateClient());
+    }
+
+    [Fact]
+    public async Task Iniciar_y_finalizar_exigen_la_clave_de_administracion()
+    {
+        await using var server = Server();
+        using var client = server.CreateClient();
+        await Act(client, new { action = "JOIN" });
+        var races = await client.GetFromJsonAsync<JsonElement>("/api/races/active");
+        var id = races[0].GetProperty("id").GetGuid();
+        var finish = $"/api/races/{id}/finish";
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsync(finish, null)).StatusCode);
+        client.DefaultRequestHeaders.Add("X-Admin-Key", "incorrecta");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsync(finish, null)).StatusCode);
+
+        client.DefaultRequestHeaders.Remove("X-Admin-Key");
+        client.DefaultRequestHeaders.Add("X-Admin-Key", AdminKey);
+        await Task.Delay(800);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync(finish, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsync(finish, null)).StatusCode);
+        var unknown = await client.PostAsync($"/api/races/{Guid.NewGuid()}/finish", null);
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+
+        var board = await client.GetFromJsonAsync<JsonElement>($"/api/races/{id}/leaderboard");
+        Assert.Equal("demo_001", board[0].GetProperty("username").GetString());
+        var history = await client.GetAsync("/api/races?sessionId=principal");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, history.StatusCode);
     }
 
     [Fact]

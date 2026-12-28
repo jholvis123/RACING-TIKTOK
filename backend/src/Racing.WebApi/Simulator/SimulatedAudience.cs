@@ -82,7 +82,7 @@ public sealed class SimulatedAudience(Random random, TimeProvider clock)
             EventId = $"{run}-{++events}",
             Provider = Provider,
             Type = type,
-            UserId = $"{Provider}-{id}",
+            UserId = id,
             Username = $"demo_{id}",
             Timestamp = clock.GetUtcNow(),
             Gift = gift,

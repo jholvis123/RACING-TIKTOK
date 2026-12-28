@@ -100,7 +100,7 @@ public class GiftTests
         session.Run(12);
         Assert.Equal(2, session.Race.Number);
         Assert.Equal(4, session.Car("ana").BoostSeconds, 6);
-        Assert.NotNull(session.Race.Find("luis"));
+        Assert.NotNull(session.Race.Find(TestData.Id("luis")));
     }
 
     [Fact]

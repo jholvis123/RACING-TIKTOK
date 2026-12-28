@@ -2,12 +2,13 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Racing.WebApi.Hosting;
 using Racing.WebApi.Hubs;
+using Racing.WebApi.Races;
 using Racing.WebApi.Simulator;
 
 var builder = WebApplication.CreateBuilder(args);
 var enums = new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseUpper, allowIntegerValues: false);
 
-builder.Services.AddRacing(builder.Configuration);
+builder.Services.AddRacing(builder.Configuration, builder.Environment);
 builder.Services.AddProblemDetails();
 builder.Services.ConfigureHttpJsonOptions(json => json.SerializerOptions.Converters.Add(enums));
 builder.Services
@@ -26,9 +27,11 @@ app.UseExceptionHandler(new ExceptionHandlerOptions
 });
 app.UseStatusCodePages();
 app.MapGet("/health", () => Results.Ok());
+app.MapRaces();
 app.MapHub<RacingHub>("/hubs/racing");
 if (app.Environment.IsDevelopment())
 {
     app.MapSimulator();
 }
-app.Run();
+await app.RestoreRacingAsync();
+await app.RunAsync();

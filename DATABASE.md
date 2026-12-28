@@ -1,0 +1,59 @@
+# Base de datos
+
+SQL Server con Entity Framework Core 10. El esquema se define en `backend/src/Racing.Infrastructure`.
+
+## Tablas
+
+| Tabla | Contenido | Claves y restricciones |
+|---|---|---|
+| `LiveSessions` | Sesiones configuradas | `Id` |
+| `Players` | Espectadores, comunes a todas las sesiones | Único por proveedor e identificador |
+| `Races` | Carreras: estado, inicio y fin | Único por sesión y número |
+| `RaceResults` | Clasificación final | Un puesto por espectador y un espectador por puesto |
+| `LiveEvents` | Sucesos procesados | Único por sesión, proveedor e identificador |
+
+- Los identificadores distinguen mayúsculas, igual que el motor.
+- Ninguna relación borra en cascada: el historial no desaparece por accidente.
+- El texto de los comentarios no se guarda.
+- `GiftCount` es el total acumulado de la racha hasta ese aviso; no se deben sumar los avisos de una misma `StreakId`.
+- Las carreras sin participantes no se guardan.
+
+`Players` y `LiveEvents` contienen datos de espectadores y crecen con cada LIVE. El plazo de conservación está por decidir (Fase 10).
+
+## Cómo se guarda
+
+El motor no espera a la base de datos. Anota lo ocurrido en una cola en memoria y un proceso la guarda en orden, en lotes de hasta 500 y con una transacción por lote.
+
+| Situación | Qué ocurre |
+|---|---|
+| La base de datos cae | La carrera sigue. Se reintenta hasta que vuelva |
+| Hay 100 000 anotaciones pendientes | Se descartan sucesos nuevos y se registra el error. Las carreras y sus resultados se conservan |
+| El servidor se apaga | Guarda lo pendiente antes de cerrarse |
+| El servidor muere de golpe | Se pierde lo que aún estaba en la cola. La carrera a medias queda como cancelada al arrancar |
+| La base de datos no responde al arrancar | El servidor no arranca |
+
+Al arrancar se leen el último número de carrera y los 20 000 sucesos más recientes de cada sesión, para no procesar dos veces un regalo.
+
+Solo debe haber un servidor por base de datos: otro cancelaría al arrancar las carreras del primero.
+
+## Conexión
+
+La cadena se llama `ConnectionStrings:Racing` y nunca se guarda en el repositorio. En desarrollo es opcional: sin ella no hay historial. En producción es obligatoria y se define con la variable de entorno `ConnectionStrings__Racing`.
+
+## Migraciones
+
+En desarrollo se aplican al arrancar. En producción, al desplegar. Desde `backend/`:
+
+```bash
+dotnet tool restore
+```
+
+```bash
+dotnet ef migrations script --idempotent -p src/Racing.Infrastructure -o migracion.sql
+```
+
+Para crear una nueva tras cambiar el modelo:
+
+```bash
+dotnet ef migrations add Nombre -p src/Racing.Infrastructure
+```

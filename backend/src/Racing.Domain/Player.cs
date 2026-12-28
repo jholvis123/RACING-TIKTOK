@@ -1,9 +1,15 @@
 namespace Racing.Domain;
 
-/// <summary>Espectador dentro de una sesión. Conserva su identidad entre carreras y reconexiones.</summary>
-public sealed class Player(string id, string username, string color)
+/// <summary>Identidad de un espectador: el identificador solo es único dentro de su proveedor.</summary>
+public readonly record struct PlayerId(string Provider, string ExternalId)
 {
-    public string Id { get; } = id;
+    public override string ToString() => $"{Provider}:{ExternalId}";
+}
+
+/// <summary>Espectador dentro de una sesión. Conserva su identidad entre carreras y reconexiones.</summary>
+public sealed class Player(PlayerId id, string username, string color)
+{
+    public PlayerId Id { get; } = id;
     public string Username { get; internal set; } = username;
     public string Color { get; } = color;
     public bool IsConnected { get; internal set; } = true;
