@@ -1,0 +1,73 @@
+using System.Globalization;
+using System.Text;
+using Racing.Domain;
+
+namespace Racing.Application;
+
+/// <summary>Comprueba y limpia los sucesos externos antes de que lleguen al motor.</summary>
+public static class LiveEventValidator
+{
+    private const int MaxIdLength = 128;
+    private const int MaxNameLength = 40;
+    private const int MaxUnits = 100_000;
+    private const int MaxDiamonds = 1_000_000;
+
+    /// <returns>El suceso saneado, o el motivo por el que se rechaza.</returns>
+    public static (LiveEvent? Event, string? Error) Validate(LiveEvent candidate)
+    {
+        if (!IsId(candidate.EventId) || !IsId(candidate.Provider) || !IsId(candidate.UserId))
+        {
+            return (null, "Identificadores ausentes o demasiado largos.");
+        }
+        if (!Enum.IsDefined(candidate.Type))
+        {
+            return (null, "Tipo de suceso desconocido.");
+        }
+        var username = CleanName(candidate.Username);
+        if (username.Length == 0)
+        {
+            return (null, "Falta el nombre de usuario.");
+        }
+        if (candidate.Type != LiveEventType.Gift)
+        {
+            return (candidate with { Username = username, Gift = null }, null);
+        }
+        if (candidate.Gift is not { } gift || !IsId(gift.Id) || CleanName(gift.Name).Length == 0)
+        {
+            return (null, "Faltan los datos del regalo.");
+        }
+        if (gift.Count is < 1 or > MaxUnits || gift.Diamonds is < 0 or > MaxDiamonds)
+        {
+            return (null, "Cantidad o valor del regalo fuera de rango.");
+        }
+        if (gift.StreakId is { } streak && !IsId(streak))
+        {
+            return (null, "Identificador de racha no válido.");
+        }
+        return (candidate with { Username = username, Gift = gift with { Name = CleanName(gift.Name) } }, null);
+    }
+
+    private static bool IsId(string? id) => !string.IsNullOrWhiteSpace(id) && id.Length <= MaxIdLength;
+
+    /// <summary>Quita caracteres de control y de formato, que podrían alterar el texto en pantalla.</summary>
+    private static string CleanName(string? name)
+    {
+        var builder = new StringBuilder();
+        var length = 0;
+        foreach (var rune in (name ?? "").EnumerateRunes())
+        {
+            var category = Rune.GetUnicodeCategory(rune);
+            var isJoiner = rune.Value == 0x200D; // Une emojis compuestos.
+            if (category is UnicodeCategory.Control || (category is UnicodeCategory.Format && !isJoiner))
+            {
+                continue;
+            }
+            if (++length > MaxNameLength)
+            {
+                break;
+            }
+            builder.Append(rune);
+        }
+        return builder.ToString().Trim();
+    }
+}

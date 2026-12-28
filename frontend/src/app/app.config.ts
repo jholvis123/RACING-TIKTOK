@@ -2,8 +2,13 @@ import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/
 import { provideRouter } from '@angular/router';
 
 import { routes } from './app.routes';
-import { provideRaceSource } from './core/race-source.provider';
+import { RaceStateSource } from './core/race-state-source';
+import { SignalRRaceSource } from './core/signalr-race-source';
 
 export const appConfig: ApplicationConfig = {
-  providers: [provideBrowserGlobalErrorListeners(), provideRouter(routes), provideRaceSource()],
+  providers: [
+    provideBrowserGlobalErrorListeners(),
+    provideRouter(routes),
+    { provide: RaceStateSource, useClass: SignalRRaceSource },
+  ],
 };

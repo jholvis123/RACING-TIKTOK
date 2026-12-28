@@ -109,6 +109,18 @@ describe('GiftQueue', () => {
     queue.ingest(['1', '2', '3', '4'].map((id) => gift(id)));
     expect([queue.next()?.id, queue.next()?.id, queue.next()]).toEqual(['3', '4', null]);
   });
+
+  it('una racha que crece actualiza su anuncio en espera en vez de añadir otro', () => {
+    const queue = new GiftQueue(4);
+    const streak = (count: number) => ({ ...gift('racha'), gift: { name: 'Rosa', count } });
+    queue.ingest([]);
+    queue.ingest([streak(1)]);
+    queue.ingest([streak(3)]);
+    queue.ingest([streak(3)]);
+    expect([queue.next()?.gift?.count, queue.next()]).toEqual([3, null]);
+    queue.ingest([streak(5)]);
+    expect(queue.next()?.gift?.count).toBe(5);
+  });
 });
 
 describe('formato', () => {

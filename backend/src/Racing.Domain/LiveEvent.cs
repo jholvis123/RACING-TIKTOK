@@ -1,0 +1,48 @@
+namespace Racing.Domain;
+
+public enum LiveEventType
+{
+    Join,
+    Leave,
+    Follow,
+    Gift,
+    Comment,
+}
+
+/// <summary>
+/// Suceso del LIVE normalizado. Lo producen por igual el simulador y, más adelante, el Bridge
+/// de TikTok: el motor no sabe de dónde viene.
+/// </summary>
+public sealed record LiveEvent
+{
+    /// <summary>Único por proveedor; impide procesar dos veces el mismo suceso.</summary>
+    public required string EventId { get; init; }
+    public required string Provider { get; init; }
+    public required LiveEventType Type { get; init; }
+    public required string UserId { get; init; }
+    public required string Username { get; init; }
+    public required DateTimeOffset Timestamp { get; init; }
+
+    /// <summary>Obligatorio si es un regalo.</summary>
+    public Gift? Gift { get; init; }
+}
+
+/// <param name="Count">
+/// Unidades. En una racha es el total acumulado hasta ese aviso, no el incremento.
+/// </param>
+/// <param name="StreakId">Común a todos los avisos de una misma racha; nulo si es un envío suelto.</param>
+public sealed record Gift(string Id, string Name, int Diamonds, int Count, string? StreakId = null);
+
+public enum EventOutcome
+{
+    Accepted,
+
+    /// <summary>Ya se había procesado, o no aporta unidades nuevas a su racha.</summary>
+    Duplicate,
+
+    /// <summary>La carrera está llena; el espectador entrará en la siguiente si hay sitio.</summary>
+    RaceFull,
+
+    /// <summary>No aplica, por ejemplo la salida de alguien desconocido.</summary>
+    Ignored,
+}

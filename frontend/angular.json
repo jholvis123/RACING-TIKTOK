@@ -49,8 +49,8 @@
               "sourceMap": true,
               "fileReplacements": [
                 {
-                  "replace": "src/app/core/race-source.provider.ts",
-                  "with": "src/app/dev/race-source.provider.dev.ts"
+                  "replace": "src/app/core/dev-routes.ts",
+                  "with": "src/app/dev/dev-routes.ts"
                 }
               ]
             }
@@ -59,6 +59,9 @@
         },
         "serve": {
           "builder": "@angular/build:dev-server",
+          "options": {
+            "proxyConfig": "proxy.conf.json"
+          },
           "configurations": {
             "production": {
               "buildTarget": "frontend:build:production"

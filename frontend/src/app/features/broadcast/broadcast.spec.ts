@@ -1,7 +1,8 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { NEVER } from 'rxjs';
 import { vi } from 'vitest';
 
-import { DisconnectedRaceSource } from '../../core/disconnected-race-source';
 import { RaceStateSource } from '../../core/race-state-source';
 import { Broadcast } from './broadcast';
 
@@ -13,7 +14,9 @@ describe('Broadcast', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     TestBed.configureTestingModule({
       imports: [Broadcast],
-      providers: [{ provide: RaceStateSource, useClass: DisconnectedRaceSource }],
+      providers: [
+        { provide: RaceStateSource, useValue: { snapshots$: NEVER, connected: signal(false) } },
+      ],
     });
     const fixture = TestBed.createComponent(Broadcast);
     await fixture.whenStable();

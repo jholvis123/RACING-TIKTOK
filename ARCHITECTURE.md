@@ -2,20 +2,35 @@
 
 ## Principio
 
-La escena solo dibuja el estado que recibe. Puestos, velocidades, impulsos y tiempos llegan decididos en un `RaceSnapshot`; el navegador no calcula resultados.
+El servidor decide y la pantalla dibuja. Puestos, velocidades, impulsos, tiempos y ganadores se calculan en .NET.
 
 ```
-RaceStateSource ── RaceSnapshot (10/s) ──> SnapshotInterpolator ──> RaceWorld ──> WebGL
-  desarrollo: DevRaceSource
-  producción: DisconnectedRaceSource (SignalR en la Fase 6)
+Simulador (desarrollo) ─┐
+                        ├─ LiveEvent ─> LiveEventIngestor ─> LiveSession ─> Race
+Bridge de TikTok (F7) ──┘                                        │
+                                                          RaceSnapshot (10/s)
+                                                                 │ SignalR
+                   WebGL <─ RaceWorld <─ SnapshotInterpolator <──┘
 ```
+
+El simulador y TikTok comparten entrada, validación y motor.
+
+## Estructura de `backend/src`
+
+| Proyecto | Contenido |
+|---|---|
+| `Racing.Domain` | Carrera, sesión, jugadores, regalos y reglas. Sin dependencias |
+| `Racing.Application` | Validación de sucesos, sesiones concurrentes y contrato de estado |
+| `Racing.WebApi` | Reloj, SignalR, configuración y simulador |
+
+`Infrastructure` se creará en la Fase 4, con la base de datos.
 
 ## Estructura de `frontend/src/app`
 
 | Carpeta | Contenido |
 |---|---|
-| `core/` | Contrato de estado y su origen |
-| `dev/` | Carrera de demostración; no entra en producción |
+| `core/` | Contrato de estado y conexión con el servidor |
+| `dev/` | Panel del simulador; no entra en producción |
 | `features/broadcast/` | Pantalla que se transmite |
 | `features/broadcast/hud/` | Encabezado, clasificación, eventos, regalos, cuenta atrás y podio |
 | `game/track/` | Trazado, pista, cielo y entorno |
@@ -40,7 +55,7 @@ RaceStateSource ── RaceSnapshot (10/s) ──> SnapshotInterpolator ──> 
 - **Ambientes como datos.** Un ambiente es un objeto `Theme`; sus valores llegan a los shaders por uniformes compartidos. Los reflejos de la pintura se generan a partir de su cielo.
 - **Dos calidades.** `alta` añade resplandor y acabado final; `baja` los omite. Las etiquetas se dibujan después para que sigan nítidas.
 - **Materiales ampliados.** `patchShader` modifica los materiales de Three.js y falla de forma visible si una versión nueva cambia sus fragmentos.
-- **`dev/` se sustituye al compilar** mediante `fileReplacements` en `angular.json`. `DevRace` es provisional y no es el motor del juego, que vivirá en .NET.
+- **`dev/` solo existe en desarrollo.** `angular.json` añade su ruta mediante `fileReplacements`.
 - **HUD en unidades `cqw`.** Escala con el ancho del escenario y conserva el diseño en cualquier resolución 9:16.
 - **Zonas libres.** El HUD deja libres la parte superior y la inferior, donde TikTok superpone el perfil y el chat. Las medidas son aproximadas y se ajustan en `race-hud.css`; falta contrastarlas con un LIVE real.
 - **Etiquetas selectivas.** Solo se muestran las que caben enteras y no pisan otro coche ni otra etiqueta. Tienen prioridad los coches cercanos.
@@ -48,7 +63,28 @@ RaceStateSource ── RaceSnapshot (10/s) ──> SnapshotInterpolator ──> 
 - **Iconos:** `@lucide/angular` (licencia ISC); solo se incluyen los utilizados.
 - **Administración aparte.** La pantalla de transmisión no contiene controles. El panel tendrá su propia ruta y autenticación cuando exista el backend.
 
-## Reglas supuestas, pendientes de confirmar
+### Motor
 
-- Gana quien recorre más distancia en 180 s.
+- **.NET 10** en lugar de .NET 8, sin soporte desde noviembre de 2026.
+- **Orden de fases.** El motor (Fase 5) y un SignalR básico (Fase 6) se adelantan a la Fase 3: sin ellos, el simulador necesitaría un segundo motor en el navegador.
+- **Pasos fijos de 50 ms.** Los mismos sucesos en los mismos pasos dan siempre el mismo resultado.
+- **Una sola fuente del circuito.** `npm run track:export` genera `track.json` a partir de la pista 3D; el servidor lo usa para frenar en las curvas.
+- **Rachas.** Cada aviso trae el total acumulado y solo cuentan las unidades nuevas. Funciona aunque los avisos se repitan, se desordenen o se pierdan.
+- **Sesiones fijas.** Se definen en la configuración; un cliente no puede crear otras. Cada una tiene su bucle y su bloqueo.
+- **Estado en memoria.** Reiniciar el servidor pierde la carrera y los resultados hasta la Fase 4.
+
+## Reglas del juego
+
+Se configuran en la sección `Racing:Rules` de `appsettings.json`.
+
+- Gana quien recorre más distancia en 180 s. A igual distancia, quien entró antes.
 - Quien entra tarde sale desde la línea de salida, con distancia 0.
+- Un regalo acelera el coche un 30 %. Un regalo mayor alarga el impulso, no lo hace más rápido.
+- Cada punto son 0,4 s de impulso, hasta 60 s acumulados. Un diamante es un punto; la Rosa vale 10.
+- La velocidad nunca supera 80 m/s.
+- El ritmo de cada coche oscila un 3 %, sin favorecer a nadie de forma permanente. Esa diferencia es menor que la que aporta una Rosa.
+- Quien se desconecta conserva su coche en la carrera, pero no sale en la siguiente si no vuelve.
+- Un regalo recibido durante el podio se guarda para la siguiente carrera.
+- Caben 200 coches por carrera. Si hay más espectadores, salen los de actividad más reciente.
+
+El identificador `5655` de la Rosa debe comprobarse con sucesos reales en la Fase 7.

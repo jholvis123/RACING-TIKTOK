@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Racing.Application/Racing.Application.csproj" />
+    <Project Path="src/Racing.Domain/Racing.Domain.csproj" />
+    <Project Path="src/Racing.WebApi/Racing.WebApi.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Racing.Tests/Racing.Tests.csproj" />
+  </Folder>
+</Solution>
