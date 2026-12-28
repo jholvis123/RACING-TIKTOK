@@ -9,7 +9,7 @@ describe('Rehearsal', () => {
 
   it('mide los fotogramas por segundo y la resolución, y no deja temporizadores', async () => {
     const fixture = TestBed.createComponent(Rehearsal);
-    const output = { width: 810, height: 1440, effects: false };
+    const output = { width: 810, height: 1440, effects: false, sound: 'bloqueado' as const };
     fixture.componentRef.setInput('output', () => output);
     const text = () => (fixture.nativeElement as HTMLElement).querySelector('.stats')?.textContent;
     fixture.detectChanges();

@@ -60,6 +60,7 @@ EventSource (TikTokLive) ─> Supervisor ─> EventSender (cola) ─> POST /api/
 | `game/effects/` | Llamas, estelas, chispas y luz bajo el coche |
 | `game/theme/` | Ambientes: atardecer, noche y día |
 | `game/rendering/` | Ampliación de materiales y efectos de pantalla |
+| `game/audio/` | Motor, derrape y turbo; los archivos están en `public/sounds/` |
 | `game/camera/` | Cámara trasera |
 | `game/state/` | Interpolación, carriles y elección del coche enfocado |
 | `game/engine/` | Bucle, escena, render y liberación de recursos |
@@ -128,6 +129,7 @@ Se configuran en la sección `Racing:Rules` de `appsettings.json`.
 - Cada 50 likes de una persona dan 2 s de impulso a su coche. Cada 500 de todo el público dan 5 s a todos.
 - Un regalo, o una racha, de 30 monedas o más lleva la cámara a quien lo envía durante 5 s. Desde 500 son 10 s y su coche es dorado hasta el final de la carrera.
 - En los últimos 30 s, los regalos y los likes propios dan el doble de impulso.
+- Los coches derrapan y chirrían cuando toman una curva cerca del límite de agarre. Es solo imagen y sonido: no afecta al resultado.
 - Los likes no se guardan en la base de datos ni aparecen en la lista de eventos: son demasiados.
 - Caben 200 coches por carrera. Si hay más espectadores, salen los de actividad más reciente.
 

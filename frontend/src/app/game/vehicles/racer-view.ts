@@ -1,6 +1,7 @@
 import { Color, Matrix4, Vector3 } from 'three';
 
 import { RacerState } from '../../core/race-snapshot';
+import { skidLevel } from '../audio/car-sound';
 import { TRAFFIC, TURBO } from '../config/scene-config';
 import { TrailSource } from '../effects/trails';
 import { damp } from '../engine/math';
@@ -14,6 +15,8 @@ const REAR_OFFSET = 2.3;
 const RESTART_DISTANCE = 30;
 /** Deceleración (m/s²) a partir de la que se encienden las luces de freno. */
 const BRAKING_THRESHOLD = 4;
+/** Radianes que el coche cruza la trasera al derrapar. */
+const DRIFT_ANGLE = 0.2;
 const UP = new Vector3(0, 1, 0);
 
 const clamp = (value: number, limit: number) => Math.max(-limit, Math.min(limit, value));
@@ -40,11 +43,15 @@ export class RacerView implements VehiclePose, TrailSource {
   pitch = 0;
   boost = 0;
   brake = 0;
+  /** Derrape, entre 0 y 1. */
+  skid = 0;
   speed = 0;
   rearDistance = 0;
 
   private readonly frame = createTrackFrame();
   private readonly left = new Vector3();
+  private readonly nose = new Vector3();
+  private yaw = 0;
   /** Separación lateral en cada uno de los últimos metros. */
   private readonly lateralHistory = new Float32Array(TURBO.trailLength + 2);
   private lateral = 0;
@@ -89,10 +96,12 @@ export class RacerView implements VehiclePose, TrailSource {
 
     const drift = dt > 0 ? (this.lateral - previousLateral) / dt : 0;
     const slide = clamp(drift / Math.max(motion.speed, 12), 0.22);
-    this.place(slide);
-
     const curvature = path.curvatureAt(distance);
-    this.steering = clamp(curvature * 6 - slide * 2, 0.4);
+    this.skid = damp(this.skid, skidLevel(motion.speed, curvature), 7, dt);
+    this.yaw = damp(this.yaw, Math.sign(curvature) * this.skid * DRIFT_ANGLE, 5, dt);
+    this.place(slide);
+    // Al derrapar se contravolantea.
+    this.steering = clamp(curvature * 6 - slide * 2 - this.yaw * 1.5, 0.4);
     this.updateBody(motion, curvature, slide, dt);
   }
 
@@ -104,9 +113,11 @@ export class RacerView implements VehiclePose, TrailSource {
     const { position, tangent, right } = this.frame;
     this.position.copy(position).addScaledVector(right, this.lateral);
     this.heading.copy(tangent).addScaledVector(right, slide).normalize();
-    this.left.crossVectors(UP, this.heading);
-    this.base.makeBasis(this.left, UP, this.heading).setPosition(this.position);
-    this.rear.copy(this.position).addScaledVector(this.heading, -REAR_OFFSET);
+    // La cámara sigue el rumbo; el morro apunta al interior de la curva.
+    this.nose.copy(this.heading).applyAxisAngle(UP, this.yaw);
+    this.left.crossVectors(UP, this.nose);
+    this.base.makeBasis(this.left, UP, this.nose).setPosition(this.position);
+    this.rear.copy(this.position).addScaledVector(this.nose, -REAR_OFFSET);
   }
 
   private updateBody(motion: RacerMotion, curvature: number, slide: number, dt: number): void {
