@@ -1,0 +1,15 @@
+<div class="title">
+  <svg lucideFlag class="icon" aria-hidden="true"></svg>
+  <div class="names">
+    <h1 class="name">{{ raceName() }}</h1>
+    <p class="status">{{ statusLabel() }}</p>
+  </div>
+</div>
+<div class="clock" [class.urgent]="urgent()">
+  <svg lucideTimer class="icon" aria-hidden="true"></svg>
+  <span class="time">{{ clock() }}</span>
+</div>
+<div class="players">
+  <svg lucideUsers class="icon" aria-hidden="true"></svg>
+  <span class="count">{{ playerCount() }}</span>
+</div>

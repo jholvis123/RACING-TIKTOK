@@ -1,0 +1,65 @@
+/*
+ * Las unidades cqw siguen al ancho del escenario (1cqw = 10,8 px a 1080 de ancho).
+ * TikTok superpone el perfil arriba y el chat abajo: el HUD evita ambas zonas.
+ */
+:host {
+  --hud-panel: rgb(8 9 18 / 88%);
+  --hud-muted: #c3c8da;
+  --hud-accent: #4fd8ff;
+  --safe-top: 14cqw;
+  --content-top: 30cqw;
+
+  position: absolute;
+  inset: 0;
+  color: #ffffff;
+  pointer-events: none;
+}
+
+.header,
+.leaderboard,
+.feed,
+.countdown,
+.gift,
+.podium {
+  position: absolute;
+}
+
+.header {
+  top: var(--safe-top);
+  right: 3.5cqw;
+  left: 3.5cqw;
+}
+
+.leaderboard {
+  top: var(--content-top);
+  left: 3.5cqw;
+  width: 50cqw;
+}
+
+.feed {
+  top: var(--content-top);
+  right: 3.5cqw;
+  width: 40cqw;
+}
+
+.countdown {
+  top: 60cqw;
+  right: 0;
+  left: 0;
+}
+
+.gift {
+  top: 69cqw;
+  right: 0;
+  left: 0;
+}
+
+.podium {
+  top: 36cqw;
+  right: 8cqw;
+  left: 8cqw;
+}
+
+.hidden {
+  visibility: hidden;
+}

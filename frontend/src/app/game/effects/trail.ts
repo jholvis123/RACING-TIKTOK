@@ -17,6 +17,7 @@ export class Trail {
     3,
   );
   private readonly color: Color;
+  private readonly clipped = new Vector3();
 
   constructor(color: string, material: MeshBasicMaterial) {
     this.color = new Color(color).lerp(new Color('#ffffff'), 0.25);
@@ -61,15 +62,20 @@ export class Trail {
     for (let side = 0; side < 2; side++) {
       for (let i = 0; i < TURBO.trailSamples; i++) {
         const { center, right } = this.points[Math.min(i, this.points.length - 1)];
-        const fade = level * (1 - i / (TURBO.trailSamples - 1)) ** 1.5 * 0.55;
+        const traveled = center.distanceTo(this.points[0].center);
+        const fade = level * Math.max(0, 1 - traveled / TURBO.trailLength) ** 1.5 * 0.55;
+        // Con pocos FPS los puntos distan varios metros: se recorta al largo máximo.
+        this.clipped
+          .copy(this.points[0].center)
+          .lerp(center, Math.min(1, TURBO.trailLength / Math.max(traveled, 0.001)));
         for (let edge = 0; edge < 2; edge++) {
           const index = (side * TURBO.trailSamples + i) * 2 + edge;
           const offset = (side ? 0.68 : -0.68) + (edge ? halfWidth : -halfWidth);
           this.positions.setXYZ(
             index,
-            center.x + right.x * offset,
+            this.clipped.x + right.x * offset,
             0.66,
-            center.z + right.z * offset,
+            this.clipped.z + right.z * offset,
           );
           this.colors.setXYZ(index, this.color.r * fade, this.color.g * fade, this.color.b * fade);
         }

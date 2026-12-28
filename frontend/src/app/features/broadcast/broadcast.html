@@ -1,5 +1,8 @@
 <main class="stage">
   <canvas #canvas class="scene" aria-label="Carrera en vivo"></canvas>
+  @if (snapshot(); as current) {
+    <app-race-hud [snapshot]="current" />
+  }
   @if (message(); as text) {
     <p class="message" role="status">{{ text }}</p>
   }

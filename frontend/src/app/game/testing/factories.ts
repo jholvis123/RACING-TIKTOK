@@ -27,5 +27,13 @@ export function snapshot(
   racers: readonly RacerState[],
   raceId = 'r1',
 ): RaceSnapshot {
-  return { raceId, status: 'RUNNING', serverTimeMs, remainingSeconds: 100, racers };
+  return {
+    raceId,
+    raceName: 'Carrera',
+    status: 'RUNNING',
+    serverTimeMs,
+    remainingSeconds: 100,
+    racers,
+    recentEvents: [],
+  };
 }

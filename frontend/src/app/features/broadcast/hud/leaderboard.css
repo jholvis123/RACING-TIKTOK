@@ -1,0 +1,70 @@
+:host {
+  --row-height: 6.4cqw;
+  --row-step: 7.2cqw;
+}
+
+.rows {
+  position: relative;
+  height: calc(var(--rows) * var(--row-step));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Cada fila se desplaza a su puesto, así los adelantamientos se ven. */
+.row {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 1.4cqw;
+  height: var(--row-height);
+  padding: 0 1.8cqw;
+  border-radius: 1.6cqw;
+  background: var(--hud-panel);
+  font-size: 3.3cqw;
+  font-weight: 700;
+  transform: translateY(calc(var(--index) * var(--row-step)));
+  transition: transform 350ms ease-out;
+}
+
+.leader {
+  background: linear-gradient(90deg, rgb(178 118 0 / 92%), var(--hud-panel));
+}
+
+.position {
+  width: 3cqw;
+  font-weight: 900;
+  text-align: center;
+}
+
+.color {
+  flex: none;
+  width: 1.1cqw;
+  height: 3.8cqw;
+  border-radius: 0.6cqw;
+}
+
+.username {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.boost {
+  flex: none;
+  width: 3.4cqw;
+  height: 3.4cqw;
+  color: var(--hud-accent);
+}
+
+.speed {
+  font-variant-numeric: tabular-nums;
+}
+
+.speed small {
+  color: var(--hud-muted);
+  font-size: 2.3cqw;
+}

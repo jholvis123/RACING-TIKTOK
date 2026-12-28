@@ -1,0 +1,69 @@
+:host {
+  display: flex;
+  justify-content: center;
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 2.4cqw;
+  max-width: 84cqw;
+  padding: 1.8cqw 3.6cqw;
+  border: 0.4cqw solid #ffd60a;
+  border-radius: 3cqw;
+  background: linear-gradient(90deg, rgb(122 22 92 / 94%), rgb(44 22 112 / 94%));
+  animation: pop 2600ms ease-out both;
+}
+
+.icon {
+  flex: none;
+  width: 7cqw;
+  height: 7cqw;
+  color: #ffd60a;
+}
+
+.boost {
+  color: var(--hud-accent);
+}
+
+.text {
+  display: grid;
+  min-width: 0;
+  line-height: 1.15;
+}
+
+.username {
+  overflow: hidden;
+  font-size: 4.4cqw;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gift {
+  font-size: 3.4cqw;
+  font-weight: 600;
+}
+
+@keyframes pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+
+  9% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+
+  14%,
+  88% {
+    opacity: 1;
+    transform: none;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-3cqw);
+  }
+}

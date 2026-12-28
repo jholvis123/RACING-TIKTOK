@@ -12,14 +12,17 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RaceSnapshot } from '../../core/race-snapshot';
 import { RaceStateSource } from '../../core/race-state-source';
 import { RaceRenderer } from '../../game/engine/race-renderer';
+import { RaceHud } from './hud/race-hud';
 
 /** Pantalla que se transmite en el LIVE: solo dibuja el estado que recibe. */
 @Component({
   selector: 'app-broadcast',
+  imports: [RaceHud],
   templateUrl: './broadcast.html',
   styleUrl: './broadcast.css',
 })
 export class Broadcast {
+  protected readonly snapshot = signal<RaceSnapshot | null>(null);
   protected readonly message = signal<string | null>('Esperando la próxima carrera');
 
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
@@ -65,6 +68,7 @@ export class Broadcast {
 
   private receive(renderer: RaceRenderer, snapshot: RaceSnapshot): void {
     renderer.push(snapshot);
+    this.snapshot.set(snapshot);
     this.message.set(snapshot.racers.length === 0 ? 'Esperando la próxima carrera' : null);
   }
 }

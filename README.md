@@ -2,7 +2,7 @@
 
 Juego de carreras 3D en vertical (9:16) para transmitir en TikTok LIVE Studio. Cada espectador tendrá su coche y podrá impulsarlo con regalos.
 
-**Estado:** Fase 1 (escena 3D). Aún no hay backend ni conexión con TikTok; en desarrollo se usan datos de demostración.
+**Estado:** Fase 2 (escena 3D y HUD). Aún no hay backend ni conexión con TikTok; en desarrollo se usan datos de demostración.
 
 ## Requisitos
 

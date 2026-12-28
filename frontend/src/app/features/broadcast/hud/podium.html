@@ -1,0 +1,13 @@
+<h2 class="title">
+  <svg lucideTrophy class="trophy" aria-hidden="true"></svg>
+  Podio
+</h2>
+<ol class="places">
+  @for (racer of places(); track racer.id) {
+    <li class="place" [attr.data-position]="racer.position">
+      <span class="username">{{ racer.username }}</span>
+      <span class="color" [style.background]="racer.color"></span>
+      <span class="step">{{ racer.position }}</span>
+    </li>
+  }
+</ol>

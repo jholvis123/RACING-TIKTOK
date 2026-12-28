@@ -2,7 +2,11 @@
 
 ## Automáticas
 
-`npm test -- --watch=false`: 36 pruebas de trazado, interpolación, carriles, cámara, escena, turbo, liberación de recursos y bucle.
+`npm test -- --watch=false`: 51 pruebas de HUD, etiquetas, trazado, interpolación, carriles, cámara, escena, turbo, liberación de recursos y bucle.
+
+## HUD (Fase 2)
+
+Revisado en 1080×1920, 540×960, 270×480 y ventana horizontal: conserva 9:16, sin paneles solapados ni fuera de pantalla.
 
 ## Mediciones de la Fase 1
 
@@ -24,5 +28,5 @@ Memoria: tras 4.800 altas y bajas de jugadores, el heap se estabiliza en 15,7 MB
 ## Pendiente
 
 - FPS en el equipo de transmisión. **Estas cifras no demuestran que se soporten 200 jugadores.**
-- Captura en TikTok LIVE Studio.
+- Captura en TikTok LIVE Studio y zonas que tapa su interfaz.
 - Resistencia de 15, 30 y 60 minutos.

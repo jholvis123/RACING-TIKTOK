@@ -15,6 +15,7 @@ import { SparkParticles } from '../effects/spark-particles';
 import { TurboAssets } from '../effects/turbo-assets';
 import { FocusSelector } from '../state/focus-selector';
 import { VisualRacer } from '../state/snapshot-interpolator';
+import { CAR_BOX, labelBox, projectBox, selectLabels } from '../state/label-layout';
 import { TrafficLayout } from '../state/traffic-layout';
 import { buildScenery, HORIZON_COLOR, SUN_DIRECTION } from '../track/scenery-builder';
 import { buildTrack } from '../track/track-builder';
@@ -168,13 +169,30 @@ export class RaceWorld {
     }
   }
 
+  /** Oculta lo que taparía la cámara y las etiquetas que pisarían a otro coche o etiqueta. */
   private updateVisibility(): void {
-    const eye = this.chase.camera.position;
+    const camera = this.chase.camera;
+    camera.updateMatrixWorld();
+    const visible: { view: RacerView; distance: number }[] = [];
     for (const view of this.views.values()) {
-      const distance = view.root.position.distanceTo(eye);
-      view.root.visible = distance > VEHICLE.hideDistance;
-      view.showLabel(distance > VEHICLE.labelMinDistance && distance < VEHICLE.labelDistance);
+      const distance = view.root.position.distanceTo(camera.position);
+      view.setVisible(distance > VEHICLE.hideDistance);
+      view.showLabel(false);
+      if (view.root.visible && distance < VEHICLE.labelDistance) {
+        view.placeLabel(distance);
+        visible.push({ view, distance });
+      }
     }
+    visible.sort((a, b) => a.distance - b.distance);
+    const shown = selectLabels(
+      visible.map(({ view }) => ({
+        car: projectBox(view.root.position, CAR_BOX, camera),
+        label: projectBox(view.root.position, labelBox(view.labelObject), camera),
+      })),
+    );
+    visible.forEach(({ view, distance }, i) =>
+      view.showLabel(shown[i] && distance > VEHICLE.labelMinDistance),
+    );
   }
 
   private addLights(): void {

@@ -26,12 +26,30 @@ export interface RacerState {
   readonly finishTime: number | null;
 }
 
+export type LiveEventType = 'JOIN' | 'FOLLOW' | 'GIFT' | 'COMMENT';
+
+/** Suceso del LIVE ya validado. El texto de los comentarios no se incluye: no está moderado. */
+export interface LiveEvent {
+  readonly id: string;
+  readonly type: LiveEventType;
+  readonly username: string;
+  readonly gift?: GiftSummary;
+}
+
+export interface GiftSummary {
+  readonly name: string;
+  readonly count: number;
+}
+
 export interface RaceSnapshot {
   readonly raceId: string;
+  readonly raceName: string;
   readonly status: RaceStatus;
   /** Reloj de la fuente autoritativa, en milisegundos. */
   readonly serverTimeMs: number;
   /** Segundos que faltan para el fin de la fase actual. */
   readonly remainingSeconds: number;
   readonly racers: readonly RacerState[];
+  /** Últimos sucesos, del más antiguo al más reciente. */
+  readonly recentEvents: readonly LiveEvent[];
 }

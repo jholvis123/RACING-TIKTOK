@@ -46,11 +46,13 @@ export const SYNC = {
 export const VEHICLE = {
   wheelRadius: 0.34,
   lowDetailDistance: 75,
-  labelDistance: 85,
+  labelDistance: 60,
+  /** A partir de aquí la etiqueta crece con la distancia para seguir siendo legible. */
+  labelConstantSizeFrom: 13,
   /** Más cerca que esto, la etiqueta taparía la escena. */
   labelMinDistance: 7.5,
   /** Un coche más próximo que esto taparía la cámara, así que no se dibuja. */
-  hideDistance: 4.6,
+  hideDistance: 7,
 } as const;
 
 export const TURBO = {
@@ -62,6 +64,8 @@ export const TURBO = {
   sparkInertia: 0.82,
   trailSamples: 11,
   trailSpacing: 1.1,
+  /** Metros. La estela mide lo mismo a 20 que a 60 FPS. */
+  trailLength: 11,
 } as const;
 
 export const RENDER = {
