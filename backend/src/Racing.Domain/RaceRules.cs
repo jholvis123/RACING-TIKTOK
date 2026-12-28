@@ -17,6 +17,12 @@ public sealed record RaceRules
     /// <summary>Espectadores recordados por sesión; al superarlo se olvida al menos reciente.</summary>
     public int MaxViewers { get; init; } = 5000;
 
+    /// <summary>
+    /// Sin actividad durante este tiempo no se sale en la siguiente carrera: TikTok no avisa de quién se va.
+    /// Cualquier interacción devuelve el coche al momento.
+    /// </summary>
+    public double InactiveSeconds { get; init; } = 900;
+
     /// <summary>Velocidad de crucero en recta, en m/s.</summary>
     public double CruiseSpeed { get; init; } = 60;
 
@@ -66,6 +72,7 @@ public sealed record RaceRules
     {
         Require(CountdownSeconds >= 0 && RaceSeconds > 0 && ResultsSeconds >= 0, "las duraciones");
         Require(MaxRacers > 0 && MaxViewers >= MaxRacers, "MaxRacers y MaxViewers");
+        Require(InactiveSeconds > 0, "InactiveSeconds");
         Require(CruiseSpeed > 0 && MaxSpeed >= CruiseSpeed, "CruiseSpeed y MaxSpeed");
         Require(Acceleration > 0 && Braking > 0 && Grip > 0, "la aceleración, la frenada y el agarre");
         Require(PaceVariation is >= 0 and < 0.5, "PaceVariation");

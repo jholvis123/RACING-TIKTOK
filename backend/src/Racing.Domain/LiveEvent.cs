@@ -10,8 +10,8 @@ public enum LiveEventType
 }
 
 /// <summary>
-/// Suceso del LIVE normalizado. Lo producen por igual el simulador y, más adelante, el Bridge
-/// de TikTok: el motor no sabe de dónde viene.
+/// Suceso del LIVE normalizado. Lo producen por igual el simulador y el Bridge de
+/// TikTok: el motor no sabe de dónde viene.
 /// </summary>
 public sealed record LiveEvent
 {

@@ -1,5 +1,13 @@
 # Cambios
 
+## Fase 7: Bridge de TikTok
+
+- Servicio Python que lleva entradas, seguidores, comentarios y regalos de un LIVE al juego. Conexión no oficial y sin probar aún con un LIVE real.
+- Modo `--prueba`, que muestra los sucesos sin enviarlos.
+- Entrada de sucesos en el servidor, con una clave propia que no sirve para nada más.
+- Reconexión automática. Los regalos esperan si el servidor cae y no se cuentan dos veces.
+- Quien lleva 15 minutos sin actividad no sale en la siguiente carrera.
+
 ## Fases 5 y 6: reglas y tiempo real
 
 - El impulso se gasta en tramos con descanso, sin perder segundos.

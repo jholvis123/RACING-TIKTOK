@@ -24,6 +24,10 @@ public sealed class KeyAuthenticationHandler(
         {
             return Task.FromResult(Grant(KeyAccess.Screen, KeyAccess.Admin));
         }
+        if (Matches(key, racing.BridgeKey))
+        {
+            return Task.FromResult(Grant(KeyAccess.Bridge));
+        }
         // Sin clave de pantalla configurada, algo que solo se admite en desarrollo, cualquiera puede ver.
         if (string.IsNullOrEmpty(racing.ScreenKey) || Matches(key, racing.ScreenKey))
         {

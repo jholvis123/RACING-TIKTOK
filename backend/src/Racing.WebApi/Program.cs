@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Racing.WebApi.Access;
+using Racing.WebApi.Events;
 using Racing.WebApi.Hosting;
 using Racing.WebApi.Hubs;
 using Racing.WebApi.Races;
@@ -31,6 +32,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapGet("/health", () => Results.Ok());
 app.MapRaces();
+app.MapEvents();
 app.MapHub<RacingHub>(KeyAccess.HubPath).RequireAuthorization(KeyAccess.Screen);
 if (app.Environment.IsDevelopment())
 {

@@ -70,6 +70,21 @@ public class SessionTests
     }
 
     [Fact]
+    public void Quien_lleva_mucho_sin_actividad_no_sale_en_la_siguiente_pero_vuelve_al_interactuar()
+    {
+        var session = TestData.Session(TestData.Rules with { InactiveSeconds = 150 });
+        session.Join("ana");
+        session.Join("luis");
+        session.Run(100);
+        session.Handle(TestData.Event(LiveEventType.Comment, "luis"));
+        session.Run(103);
+        Assert.Equal(2, session.Race.Number);
+        Assert.Equal(["luis"], session.Race.Ranking.Select(r => r.Player.Id.ExternalId));
+        session.Handle(TestData.Event(LiveEventType.Comment, "ana"));
+        Assert.Equal(2, session.Race.Ranking.Count);
+    }
+
+    [Fact]
     public void Con_la_carrera_llena_espera_a_la_siguiente()
     {
         var session = TestData.Session(TestData.Rules with { MaxRacers = 2 });

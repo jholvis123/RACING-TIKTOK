@@ -7,7 +7,7 @@ El servidor decide y la pantalla dibuja. Puestos, velocidades, impulsos, tiempos
 ```
 Simulador (desarrollo) ─┐
                         ├─ LiveEvent ─> LiveEventIngestor ─> LiveSession ─> Race
-Bridge de TikTok (F7) ──┘                                        │
+Bridge de TikTok ───────┘                                        │
                                                           RaceSnapshot (10/s)
                                                                  │ SignalR
                    WebGL <─ RaceWorld <─ SnapshotInterpolator <──┘
@@ -24,11 +24,26 @@ El simulador y TikTok comparten entrada, validación y motor.
 | `Racing.Infrastructure` | Entity Framework Core: tablas, migraciones y `SqlRaceStore` |
 | `Racing.WebApi` | Reloj, SignalR, configuración y simulador |
 
-La carpeta `Access` comprueba las claves. La carpeta `Races` de `Racing.WebApi` contiene la API de carreras.
+La carpeta `Access` comprueba las claves y `Events` recibe los sucesos del Bridge. La carpeta `Races` de `Racing.WebApi` contiene la API de carreras.
 
 ```
 SessionHost ─> RaceJournal (cola) ─> JournalWriterService ─> IRaceStore ─> SQL Server
 ```
+
+## Estructura de `bridge/racing_bridge`
+
+Proceso Python independiente. Si falla, la carrera continúa.
+
+```
+EventSource (TikTokLive) ─> Supervisor ─> EventSender (cola) ─> POST /api/sessions/{sesión}/events
+```
+
+| Módulo | Contenido |
+|---|---|
+| `events.py`, `source.py` | Suceso normalizado y contrato de proveedor |
+| `tiktok_source.py` | Único módulo que conoce TikTokLive |
+| `supervisor.py` | Reconexión y filtro de duplicados |
+| `backend.py` | Cola ordenada y reintentos hacia el servidor |
 
 ## Estructura de `frontend/src/app`
 
@@ -92,7 +107,8 @@ Se configuran en la sección `Racing:Rules` de `appsettings.json`.
 - La velocidad nunca supera 80 m/s.
 - El ritmo de cada coche oscila un 3 %, sin favorecer a nadie de forma permanente. Esa diferencia es menor que la que aporta una Rosa.
 - Quien se desconecta conserva su coche en la carrera, pero no sale en la siguiente si no vuelve.
+- TikTok no avisa de quién se va: tras 15 minutos sin actividad (`InactiveSeconds`) no se sale en la siguiente carrera. Cualquier interacción devuelve el coche.
 - Un regalo recibido durante el podio se guarda para la siguiente carrera.
 - Caben 200 coches por carrera. Si hay más espectadores, salen los de actividad más reciente.
 
-El identificador `5655` de la Rosa debe comprobarse con sucesos reales en la Fase 7.
+El identificador `5655` de la Rosa debe comprobarse en un LIVE real, ver [Integración con TikTok](TIKTOK_INTEGRATION.md#primera-prueba-en-un-live).
