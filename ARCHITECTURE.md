@@ -1,0 +1,41 @@
+# Arquitectura
+
+## Principio
+
+La escena solo dibuja el estado que recibe. Puestos, velocidades, impulsos y tiempos llegan decididos en un `RaceSnapshot`; el navegador no calcula resultados.
+
+```
+RaceStateSource ── RaceSnapshot (10/s) ──> SnapshotInterpolator ──> RaceWorld ──> WebGL
+  desarrollo: DevRaceSource
+  producción: DisconnectedRaceSource (SignalR en la Fase 6)
+```
+
+## Estructura de `frontend/src/app`
+
+| Carpeta | Contenido |
+|---|---|
+| `core/` | Contrato de estado y su origen |
+| `dev/` | Carrera de demostración; no entra en producción |
+| `features/broadcast/` | Pantalla que se transmite |
+| `game/track/` | Trazado, pista y entorno |
+| `game/vehicles/` | Modelo del coche y vista de cada jugador |
+| `game/effects/` | Turbo: llamas, estela y chispas |
+| `game/camera/` | Cámara trasera |
+| `game/state/` | Interpolación, carriles y elección del coche enfocado |
+| `game/engine/` | Bucle, escena, render y liberación de recursos |
+| `game/config/` | Parámetros visuales |
+
+## Decisiones
+
+- **Snapshots completos, no eventos sueltos.** Tras una desconexión basta recibir uno para recuperar el estado.
+- **Retardo de 220 ms** al dibujar, para interpolar entre dos snapshots.
+- **Carriles solo visuales.** Si varios coches coinciden, se reparten en carriles o filas. Su distancia oficial no cambia.
+- **Cámara anclada al coche.** Solo se suavizan rumbo, distancia y campo visual, para que no vibre a gran velocidad. Sigue al líder y mantiene cada plano al menos 4 s.
+- **Coche reemplazable.** Un modelo GLB se incorpora con otra implementación de `VehicleModelFactory`.
+- **Recursos compartidos.** Los coches comparten geometrías y materiales; solo son propios la pintura, la etiqueta y el turbo. A más de 75 m usan un modelo de 2 mallas.
+- **`dev/` se sustituye al compilar** mediante `fileReplacements` en `angular.json`. `DevRace` es provisional y no es el motor del juego, que vivirá en .NET.
+
+## Reglas supuestas, pendientes de confirmar
+
+- Gana quien recorre más distancia en 180 s.
+- Quien entra tarde sale desde la línea de salida, con distancia 0.
