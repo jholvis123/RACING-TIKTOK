@@ -10,7 +10,17 @@ const MAX_DISTANCE = 70;
 const SMOOTH = 0.05;
 const RETUNE = 0.03;
 
-const GAIN = { engine: 0.45, skid: 0.85, turbo: 0.4, others: 0.45 } as const;
+const GAIN = {
+  engine: 0.27,
+  skid: 1.25,
+  turbo: 0.6,
+  blast: 0.9,
+  thump: 0.8,
+  others: 0.45,
+} as const;
+
+/** Hz entre los que cae el grave del encendido. */
+const THUMP = { from: 170, to: 48 } as const;
 
 export interface SoundSamples {
   readonly engine: AudioBuffer;
@@ -63,7 +73,7 @@ export class SoundMix {
       const [source] = waiting.values();
       if (source) {
         waiting.delete(source.id);
-        voice.take(source.id);
+        voice.take(source);
         voice.play(source, source === sources[0], dt, at);
       } else {
         voice.silence(at);
@@ -83,6 +93,11 @@ class CarVoice {
   private readonly skidGain: GainNode;
   private readonly turboGain: GainNode;
   private readonly turboTone: BiquadFilterNode;
+  /** Golpe al encender el turbo: un estallido de aire y un grave que cae. */
+  private readonly blast: GainNode;
+  private readonly thump: GainNode;
+  private readonly thumpTone: OscillatorNode;
+  private ignited = false;
   private readonly output: GainNode;
   private readonly panner: StereoPannerNode;
 
@@ -104,11 +119,18 @@ class CarVoice {
     this.engineGain = silent();
     this.skidGain = silent();
     this.turboGain = silent();
+    this.blast = silent();
+    this.thump = silent();
+    this.thumpTone = new OscillatorNode(context, { frequency: THUMP.to });
+    const blastTone = new BiquadFilterNode(context, { type: 'bandpass', frequency: 1600, Q: 0.4 });
     this.output = silent();
     this.panner = new StereoPannerNode(context);
     this.engine.connect(this.tone).connect(this.engineGain).connect(this.output);
     this.skid.connect(this.skidGain).connect(this.output);
     turbo.connect(this.turboTone).connect(this.turboGain).connect(this.output);
+    turbo.connect(blastTone).connect(this.blast).connect(this.output);
+    this.thumpTone.connect(this.thump).connect(this.output);
+    this.thumpTone.start();
     this.output.connect(this.panner).connect(destination);
     // Cada voz empieza en otro punto: dos copias a la vez sonarían a eco.
     this.engine.start(0, (samples.engine.duration * index) / VOICES);
@@ -116,9 +138,10 @@ class CarVoice {
     turbo.start(0, (noise.duration * index) / VOICES);
   }
 
-  take(id: string): void {
+  take({ id, boost }: SoundSource): void {
     this.id = id;
     this.gearbox = new Gearbox();
+    this.ignited = boost > 0; // Quien ya venía con turbo no lo enciende ahora.
   }
 
   play(source: SoundSource, focused: boolean, dt: number, at: number): void {
@@ -131,10 +154,31 @@ class CarVoice {
     set(this.skidGain.gain, GAIN.skid * skid, at);
     set(this.turboTone.frequency, 350 + boost * 900, at);
     set(this.turboGain.gain, GAIN.turbo * boost, at);
+    this.ignite(boost, at);
     const distance = Math.max(0, source.distance - REFERENCE_DISTANCE);
     const attenuation = REFERENCE_DISTANCE / (REFERENCE_DISTANCE + distance);
     set(this.output.gain, focused ? 1 : GAIN.others * attenuation, at);
     set(this.panner.pan, focused ? 0 : Math.max(-0.8, Math.min(0.8, source.pan)), at);
+  }
+
+  private ignite(boost: number, at: number): void {
+    if (this.ignited) {
+      this.ignited = boost > 0.05;
+      return;
+    }
+    if (boost < 0.1) {
+      return;
+    }
+    this.ignited = true;
+    this.thumpTone.frequency.setValueAtTime(THUMP.from, at);
+    set(this.thumpTone.frequency, THUMP.to, at, 0.1);
+    for (const [gain, level, decay] of [
+      [this.blast.gain, GAIN.blast, 0.22],
+      [this.thump.gain, GAIN.thump, 0.16],
+    ] as const) {
+      set(gain, level, at, 0.008);
+      set(gain, 0, at + 0.06, decay);
+    }
   }
 
   silence(at: number): void {
