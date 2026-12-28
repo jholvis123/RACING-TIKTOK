@@ -91,6 +91,14 @@ EventSource (TikTokLive) ─> Supervisor ─> EventSender (cola) ─> POST /api/
 - **Recargar ante un fallo de vídeo.** La pantalla no guarda nada propio: recargarla es más seguro que reconstruir la escena por partes.
 - **Entorno `Live`.** Transmitir desde el propio PC exige lo mismo que producción, pero lee las claves de los secretos de usuario y crea las tablas.
 
+### Seguridad
+
+- **Tres claves con permisos separados.** Quien ve la carrera no puede alterarla y el Bridge solo puede enviar sucesos.
+- **El navegador nunca envía sucesos.** El canal en tiempo real es de solo lectura.
+- **Política de contenido estricta.** La pantalla solo ejecuta código propio y no se puede incrustar en otra página. Los estilos en línea se permiten porque Angular los necesita.
+- **Límites por dirección y cupo aparte para el Bridge.** Un ataque no puede dejar fuera los regalos.
+- **La limpieza de datos va en la cola de guardado.** Así no coincide con una escritura de la misma persona.
+
 ### Motor
 
 - **.NET 10** en lugar de .NET 8, sin soporte desde noviembre de 2026.

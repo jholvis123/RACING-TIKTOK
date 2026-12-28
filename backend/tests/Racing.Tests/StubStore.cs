@@ -7,6 +7,7 @@ namespace Racing.Tests;
 internal sealed class StubStore : IRaceStore
 {
     public List<JournalEntry> Saved { get; } = [];
+    public List<DateTimeOffset> Purges { get; } = [];
     public int FailuresLeft { get; set; }
 
     public Task<SessionPast> OpenSessionAsync(string id, DateTimeOffset now, CancellationToken cancellation) =>
@@ -20,6 +21,12 @@ internal sealed class StubStore : IRaceStore
         }
         Saved.AddRange(entries);
         return Task.CompletedTask;
+    }
+
+    public Task<PurgeReport> PurgeAsync(DateTimeOffset before, CancellationToken cancellation)
+    {
+        Purges.Add(before);
+        return Task.FromResult(new PurgeReport(0, 0));
     }
 
     public Task<RaceSummary?> FindRaceAsync(Guid raceId, CancellationToken cancellation) =>

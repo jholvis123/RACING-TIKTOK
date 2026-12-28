@@ -37,6 +37,12 @@ Deben ser distintas, tener 32 caracteres o más y definirse fuera del repositori
 
 Quien tenga el enlace de la pantalla puede ver la carrera, pero no modificarla. No lo muestres en directo.
 
+## Límites
+
+Por encima de 20 peticiones por segundo y dirección, con ráfagas de 100, la respuesta es 429. Las claves incorrectas también cuentan. El Bridge tiene un cupo propio, que nadie más puede agotar. El detalle está en [Despliegue](DEPLOYMENT.md#límites).
+
+No se admiten peticiones desde páginas de otro origen (CORS).
+
 ## Sucesos del Bridge
 
 Una lista de 1 a 200 sucesos. `gift` solo acompaña a `GIFT`:

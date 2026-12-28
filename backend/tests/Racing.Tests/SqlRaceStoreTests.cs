@@ -128,4 +128,30 @@ public sealed class SqlRaceStoreTests : IAsyncLifetime
         await Store.SaveAsync([.. events], default);
         Assert.Equal(500, (await Store.OpenSessionAsync("s1", Now, default)).Events.Count);
     }
+
+    [SqlFact]
+    public async Task Borra_los_datos_antiguos_y_conserva_las_carreras_sin_nombre()
+    {
+        var old = Guid.NewGuid();
+        await Store.SaveAsync(
+            [
+                Change(old, 1, RaceStatus.Finished, 0, "ana", "luis"),
+                Processed(TestData.Event(LiveEventType.Comment, "ana"), old),
+                Processed(TestData.Event(LiveEventType.Comment, "mirón"), old),
+            ],
+            default);
+        await Store.SaveAsync([Change(Guid.NewGuid(), 2, RaceStatus.Finished, 60, "luis")], default);
+
+        // «ana» y «mirón» no han vuelto; «luis» sí.
+        Assert.Equal(new PurgeReport(2, 2), await Store.PurgeAsync(Now.AddMinutes(30), default));
+        Assert.Equal(new PurgeReport(0, 0), await Store.PurgeAsync(Now.AddMinutes(30), default));
+        Assert.Equal(["Espectador", "@luis"], (await Store.GetResultsAsync(old, default)).Select(r => r.Username));
+        Assert.Empty((await Store.OpenSessionAsync("s1", Now, default)).Events);
+
+        // Si «ana» regresa es alguien nuevo, sin relación con sus datos borrados.
+        var back = Guid.NewGuid();
+        await Store.SaveAsync([Change(back, 3, RaceStatus.Finished, 90, "ana")], default);
+        Assert.Equal("@ana", Assert.Single(await Store.GetResultsAsync(back, default)).Username);
+        Assert.Equal("Espectador", (await Store.GetResultsAsync(old, default))[0].Username);
+    }
 }

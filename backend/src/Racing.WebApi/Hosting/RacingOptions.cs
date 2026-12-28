@@ -20,6 +20,9 @@ public sealed class RacingOptions
     /// <summary>Permite al Bridge enviar sucesos, y nada más. Sin ella no se acepta ninguno.</summary>
     public string? BridgeKey { get; init; }
 
+    /// <summary>Días sin aparecer tras los que se borran los datos de un espectador. Cero los conserva siempre.</summary>
+    public int RetentionDays { get; init; } = 90;
+
     public RaceRules Rules { get; init; } = new();
 
     public void EnsureValid(bool isDevelopment)
@@ -41,6 +44,10 @@ public sealed class RacingOptions
         if (string.IsNullOrEmpty(ScreenKey) && !isDevelopment)
         {
             throw new InvalidOperationException("Falta Racing:ScreenKey: sin ella cualquiera vería las carreras.");
+        }
+        if (RetentionDays is < 0 or > 3650)
+        {
+            throw new InvalidOperationException("Racing:RetentionDays debe estar entre 0 y 3650.");
         }
         if (SnapshotsPerSecond is < 1 or > 20)
         {
