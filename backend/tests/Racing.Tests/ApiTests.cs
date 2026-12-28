@@ -79,6 +79,29 @@ public class ApiTests
     }
 
     [Fact]
+    public async Task El_servidor_entrega_la_pantalla_sin_abrir_nada_mas()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            await File.WriteAllTextAsync(Path.Combine(folder.FullName, "index.html"), "pantalla");
+            await using var server = Server("Production", new StubStore())
+                .WithWebHostBuilder(host => host.UseWebRoot(folder.FullName));
+            using var client = server.CreateClient();
+            var page = await client.GetAsync("/");
+            Assert.Equal("pantalla", await page.Content.ReadAsStringAsync());
+            Assert.True(page.Headers.CacheControl?.NoCache);
+            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/simulador")).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/dev/simulator")).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/races/active")).StatusCode);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task La_pantalla_recibe_la_carrera_completa_hasta_el_resultado()
     {
         await using var server = Server();

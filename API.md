@@ -4,6 +4,7 @@ Dirección en desarrollo: `http://localhost:5080`. Las enumeraciones viajan en m
 
 | Método y ruta | Entorno | Uso |
 |---|---|---|
+| `GET /` | Todos | Pantalla del LIVE, sin datos. Pide la clave al conectarse |
 | `GET /health` | Todos | Indica que el servicio responde |
 | `GET /api/races/active` | Todos | Carrera actual de cada sesión |
 | `GET /api/races?sessionId=&beforeNumber=&take=` | Todos | Carreras terminadas, de la más reciente a la más antigua. `take`: de 1 a 100 (predeterminado: 20) |

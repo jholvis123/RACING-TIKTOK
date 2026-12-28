@@ -59,7 +59,7 @@ public static class RacingServices
             return;
         }
         var cancellation = app.Lifetime.ApplicationStopping;
-        if (app.Environment.IsDevelopment())
+        if (app.Environment.IsDevelopment() || app.Environment.IsLive())
         {
             await app.Services.MigrateDatabaseAsync(cancellation);
         }

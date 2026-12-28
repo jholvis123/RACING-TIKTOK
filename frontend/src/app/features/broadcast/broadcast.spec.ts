@@ -4,17 +4,24 @@ import { NEVER } from 'rxjs';
 import { vi } from 'vitest';
 
 import { RaceStateSource } from '../../core/race-state-source';
-import { Broadcast } from './broadcast';
+import { RELOAD_PAGE } from '../../core/reload-page';
+import { Broadcast, RELOAD_DELAY_MS } from './broadcast';
 
 describe('Broadcast', () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
 
-  it('sin WebGL informa del problema en lugar de quedarse en negro', async () => {
+  it('sin WebGL informa del problema y vuelve a intentarlo', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const reload = vi.fn();
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     TestBed.configureTestingModule({
       imports: [Broadcast],
       providers: [
+        { provide: RELOAD_PAGE, useValue: reload },
         {
           provide: RaceStateSource,
           useValue: { snapshots$: NEVER, connected: signal(false), denied: signal(false) },
@@ -26,5 +33,7 @@ describe('Broadcast', () => {
     const text = (fixture.nativeElement as HTMLElement).querySelector('[role=status]')?.textContent;
     expect(text).toContain('no puede mostrar la carrera en 3D');
     expect(log).toHaveBeenCalled();
+    vi.advanceTimersByTime(RELOAD_DELAY_MS);
+    expect(reload).toHaveBeenCalledOnce();
   });
 });

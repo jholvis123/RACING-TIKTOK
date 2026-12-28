@@ -1,5 +1,13 @@
 # Cambios
 
+## Fase 8: TikTok LIVE Studio
+
+- El servidor entrega la pantalla definitiva, con un modo `live` para transmitir desde el PC.
+- Modo de ensayo con FPS, resolución y franjas que tapa TikTok.
+- La pantalla se recupera sola de un fallo de vídeo.
+- La clave desaparece de la barra de direcciones y el cursor no se ve sobre la carrera.
+- Los avisos ya no quedan debajo del chat.
+
 ## Fase 7: Bridge de TikTok
 
 - Servicio Python que lleva entradas, seguidores, comentarios y regalos de un LIVE al juego. Conexión no oficial y sin probar aún con un LIVE real.

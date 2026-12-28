@@ -6,4 +6,7 @@
   @if (message(); as text) {
     <p class="message" role="status">{{ text }}</p>
   }
+  @if (rehearsing) {
+    <app-rehearsal [canvas]="canvas" />
+  }
 </main>
