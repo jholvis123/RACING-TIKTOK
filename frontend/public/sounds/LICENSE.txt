@@ -1,0 +1,6 @@
+engine.ogg: Kenney (https://kenney.nl)
+skid.ogg: Landeplage (https://github.com/Landeplage)
+
+Origen: https://github.com/KenneyNL/Starter-Kit-Racing
+Licencia: CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+Cambios: unidos en bucle sin corte y normalizados.

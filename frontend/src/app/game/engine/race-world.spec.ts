@@ -63,6 +63,23 @@ describe('RaceWorld', () => {
     expect(world.overlay.children).toEqual([before.label.sprite]);
   });
 
+  it('hace sonar primero al coche que sigue la cámara, con su derrape', () => {
+    const corner = Array.from({ length: Math.floor(path.length) }, (_, d) => d).reduce((a, b) =>
+      Math.abs(path.curvatureAt(b)) > Math.abs(path.curvatureAt(a)) ? b : a,
+    );
+    const drive = (speed: number) => {
+      for (let t = 0; t < 1; t += DT) {
+        const lead = visualRacer({ id: 'a', position: 1, distance: corner, speed });
+        world.update([visualRacer({ id: 'b', position: 2, distance: corner - 20 }), lead], DT);
+      }
+      return world.soundSources;
+    };
+    expect(drive(5)[0]).toMatchObject({ id: 'a', speed: 5, skid: 0 });
+    const sources = drive(80);
+    expect(sources.map(({ id }) => id)).toEqual(['a', 'b']);
+    expect(sources[0].skid).toBeGreaterThan(0.9);
+  });
+
   it('coloca el coche sobre la pista en la distancia recibida', () => {
     world.update([visualRacer({ distance: 333 })], DT);
     const { x, z } = viewOf('a').position;

@@ -53,7 +53,7 @@ Usa una escena vertical. Prueba las opciones en este orden:
 Para la opción C, este comando abre una ventana sin barra de direcciones que sigue dibujando aunque otra la tape:
 
 ```powershell
-start chrome "--app=http://localhost:5080/#clave=clave-1 --user-data-dir=$env:TEMP\racing-live --disable-features=CalculateNativeWinOcclusion"
+start chrome "--app=http://localhost:5080/#clave=clave-1 --user-data-dir=$env:TEMP\racing-live --disable-features=CalculateNativeWinOcclusion --autoplay-policy=no-user-gesture-required"
 ```
 
 No la minimices: el navegador deja de dibujar.
@@ -70,6 +70,7 @@ Verás los FPS, el mínimo alcanzado, la resolución real y, en rojo, las franja
 
 - **Resolución:** debe empezar en 1080×1920 en las opciones A y B.
 - **Fluidez:** si no llega a 27 FPS, la pantalla quita primero los efectos y luego reduce la resolución. Déjala un minuto y apunta en qué se queda. Para empezar ya sin efectos, usa `?ensayo=si&calidad=baja`. Recargar vuelve a la calidad inicial.
+- **Sonido:** debe decir `activo`. Si dice `bloqueado`, haz clic una vez en la pantalla; los navegadores exigen un gesto. En OBS, activa **Controlar audio a través de OBS** en la fuente de navegador. La cámara virtual no lleva audio: añade a LIVE Studio el audio del PC.
 - **Franjas:** compáralas con el perfil y el chat reales. Se ajustan con `--safe-top` y `--safe-bottom` en `broadcast.css`.
 
 **Quita `ensayo=si` antes del LIVE de verdad.**
@@ -82,7 +83,7 @@ Con las franjas estimadas, el chat taparía parte del coche protagonista. La cá
 - Si se corta la conexión, la pantalla avisa a los 5 s y se recupera sola.
 - Si el servidor se reinicia, la pantalla se reconecta sola. La carrera en curso se cancela y empieza otra.
 - Si falla la tarjeta gráfica, la pantalla avisa y se recarga a los 5 s. La carrera sigue en el servidor.
-- El juego no tiene sonido.
+- El sonido baja con `?volumen=40`, de 0 a 100, antes de `#clave`.
 - No muestres el Bridge, la terminal del servidor ni el enlace con la clave.
 
 | Mensaje en pantalla | Qué hacer |

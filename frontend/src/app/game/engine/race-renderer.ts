@@ -8,6 +8,7 @@ import {
 } from 'three';
 
 import { RaceSnapshot } from '../../core/race-snapshot';
+import { RaceAudio, SoundState } from '../audio/race-audio';
 import { RENDER } from '../config/scene-config';
 import { PostProcessing } from '../rendering/post-processing';
 import { SnapshotInterpolator } from '../state/snapshot-interpolator';
@@ -25,6 +26,7 @@ export interface RenderOutput {
   readonly width: number;
   readonly height: number;
   readonly effects: boolean;
+  readonly sound: SoundState;
 }
 
 export interface RenderStats {
@@ -43,6 +45,7 @@ export class RaceRenderer {
   private readonly reflections: WebGLRenderTarget;
   private readonly interpolator = new SnapshotInterpolator();
   private readonly quality: AdaptiveQuality;
+  private readonly audio: RaceAudio;
   private size = { width: 0, height: 0 };
   private readonly loop = new GameLoop((dt, now) => this.renderFrame(dt, now));
 
@@ -69,11 +72,12 @@ export class RaceRenderer {
       options.quality === 'alta'
         ? new PostProcessing(this.renderer, this.world.scene, this.world.chase.camera, theme)
         : null;
+    this.audio = new RaceAudio(options.volume);
   }
 
   get output(): RenderOutput {
     const { width, height } = this.renderer.domElement;
-    return { width, height, effects: this.quality.step.effects };
+    return { width, height, effects: this.quality.step.effects, sound: this.audio.state };
   }
 
   get stats(): RenderStats {
@@ -112,6 +116,7 @@ export class RaceRenderer {
 
   dispose(): void {
     this.loop.stop();
+    this.audio.dispose();
     this.postProcessing?.dispose();
     this.reflections.dispose();
     this.world.dispose();
@@ -130,6 +135,7 @@ export class RaceRenderer {
       this.lowerQuality();
     }
     this.world.update(this.interpolator.sample(now), dt);
+    this.audio.update(this.world.soundSources, dt);
     this.renderer.info.reset();
     if (this.postProcessing) {
       this.postProcessing.render(dt, this.world.boostLevel);

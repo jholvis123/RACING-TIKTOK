@@ -1,5 +1,11 @@
 # Cambios
 
+## Sonido
+
+- Motor con cambios de marcha, derrape en las curvas y turbo. Suenan el coche protagonista y los tres más cercanos.
+- Los coches cruzan la trasera al derrapar.
+- Volumen con `?volumen=`.
+
 ## Más formas de participar
 
 - Los likes cuentan: aceleran el coche propio y llenan una barra que da turbo a todos.

@@ -35,7 +35,8 @@ Parámetros de la pantalla:
 - `?sesion=principal`. Las sesiones se definen en `appsettings.json`.
 - `?ambiente=atardecer|noche|dia`. Predeterminado: `atardecer`.
 - `?calidad=alta|baja`. Predeterminado: `alta`. Si el equipo no llega a 27 FPS, la pantalla baja sola la calidad.
-- `?ensayo=si`. Muestra los FPS, la resolución y las franjas que tapa TikTok.
+- `?volumen=70`. Sonido de los coches, de 0 (sin sonido) a 100.
+- `?ensayo=si`. Muestra los FPS, la resolución, el estado del sonido y las franjas que tapa TikTok.
 - `#clave=...`, al final del enlace. Solo hace falta si el servidor tiene una clave de pantalla, ver [API](API.md#acceso).
 
 ### Transmitir

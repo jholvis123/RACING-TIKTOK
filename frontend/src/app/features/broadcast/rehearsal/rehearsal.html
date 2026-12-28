@@ -4,7 +4,8 @@
   <p class="stats">
     {{ current.fps }} FPS · mínimo {{ current.lowest }}
     @if (current.output; as output) {
-      · {{ output.width }}×{{ output.height }}{{ output.effects ? '' : ' · sin efectos' }}
+      · {{ output.width }}×{{ output.height }}{{ output.effects ? '' : ' · sin efectos' }} · sonido
+      {{ output.sound }}
     }
   </p>
 }

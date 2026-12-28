@@ -10,6 +10,7 @@ import {
   Vector3,
 } from 'three';
 
+import { SoundSource } from '../audio/car-sound';
 import { ChaseCamera } from '../camera/chase-camera';
 import { RENDER, TRAFFIC, VEHICLE } from '../config/scene-config';
 import { SparkEmitter } from '../effects/spark-emitter';
@@ -59,6 +60,8 @@ export class RaceWorld {
   private readonly bounds = new Sphere(new Vector3(), CAR_RADIUS);
   /** Corredor al que debe seguir la cámara, por decisión del servidor. */
   spotlightId: string | null = null;
+  private readonly projected = new Vector3();
+  private focusedId: string | null = null;
   private idleDistance = 0;
   private focusedBoost = 0;
 
@@ -99,6 +102,26 @@ export class RaceWorld {
   /** Turbo del coche que sigue la cámara, entre 0 y 1. */
   get boostLevel(): number {
     return this.focusedBoost;
+  }
+
+  /** Coches que suenan: primero el que sigue la cámara y luego los más cercanos a ella. */
+  get soundSources(): SoundSource[] {
+    const { camera } = this.chase;
+    return [...this.views.values()]
+      .map((view) => ({
+        id: view.identity.id,
+        speed: view.speed,
+        boost: view.boost,
+        skid: view.skid,
+        distance: view.position.distanceTo(camera.position),
+        // Coordenadas de la cámara: sirven también para los coches que quedan detrás.
+        pan: this.projected.copy(view.position).applyMatrix4(camera.matrixWorldInverse).x / 12,
+      }))
+      .sort(
+        (a, b) =>
+          Number(b.id === this.focusedId) - Number(a.id === this.focusedId) ||
+          a.distance - b.distance,
+      );
   }
 
   update(racers: readonly VisualRacer[], dt: number): void {
@@ -168,6 +191,7 @@ export class RaceWorld {
       dt,
       this.spotlightId,
     );
+    this.focusedId = focusId;
     const view = focusId === null ? undefined : this.views.get(focusId);
     if (!view) {
       this.glideAlongTrack(dt);
