@@ -2,8 +2,19 @@
 
 ## Automáticas
 
-- `dotnet test`: 38 pruebas de duración, clasificación, determinismo, regalos, rachas, duplicados, reconexión, aislamiento entre sesiones, validación, SignalR y ausencia del simulador en producción.
+- `dotnet test`: 54 pruebas, 5 de ellas contra SQL Server real, de duración, clasificación, determinismo, regalos, rachas, duplicados, reconexión, aislamiento entre sesiones, validación, persistencia, administración, SignalR y ausencia del simulador en producción.
 - `npm test -- --watch=false`: 64 pruebas de HUD, conexión, etiquetas, trazado, interpolación, carriles, cámara, escena, coche, turbo, shaders, liberación de recursos y bucle.
+
+## Persistencia (Fase 4)
+
+Recorrido con SQL Server 2022 en Docker, 200 jugadores y carreras acortadas a 20 s:
+
+| Situación | Resultado |
+|---|---|
+| SQL Server parado a mitad de carrera | La carrera terminó a su hora |
+| 35 avisos de regalo durante la caída | Los 35 guardados al volver |
+| Servidor eliminado con `kill -9` | Al arrancar, carrera a medias cancelada y numeración continuada |
+| Apagado normal | Todo guardado; salida con código 0 |
 
 ## Simulador (Fase 3)
 

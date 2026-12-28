@@ -42,7 +42,7 @@ public class SessionTests
         session.Handle(TestData.Event(LiveEventType.Leave, "ana"));
         session.FinishRace();
         session.Run(12);
-        Assert.Equal(["luis"], session.Race.Ranking.Select(r => r.Player.Id));
+        Assert.Equal(["luis"], session.Race.Ranking.Select(r => r.Player.Id.ExternalId));
         Assert.Equal(EventOutcome.Ignored, session.Handle(TestData.Event(LiveEventType.Leave, "nadie")));
     }
 
@@ -56,7 +56,7 @@ public class SessionTests
         session.Run(191);
         session.Run(12);
         Assert.Equal(2, session.Race.Ranking.Count);
-        Assert.NotNull(session.Race.Find("c"));
+        Assert.NotNull(session.Race.Find(TestData.Id("c")));
     }
 
     [Fact]
@@ -71,11 +71,11 @@ public class SessionTests
         Assert.Equal(RaceStatus.Waiting, second.Race.Status);
         Assert.Equal(0, second.Car("ana").BoostSeconds);
         first.Reset();
-        Assert.NotNull(second.Race.Find("ana"));
+        Assert.NotNull(second.Race.Find(TestData.Id("ana")));
     }
 
     [Fact]
-    public void Reiniciar_vacia_la_sesion_pero_conserva_los_resultados()
+    public void Reiniciar_vacia_la_sesion_y_prepara_otra_carrera()
     {
         var session = TestData.Session();
         session.Join("ana");
@@ -83,7 +83,7 @@ public class SessionTests
         session.Reset();
         Assert.Empty(session.Race.Ranking);
         Assert.Equal(RaceStatus.Waiting, session.Race.Status);
-        Assert.Single(session.History);
+        Assert.Equal(2, session.Race.Number);
     }
 
     [Fact]
@@ -98,6 +98,7 @@ public class SessionTests
 
     [Theory]
     [InlineData("", "ana", null)]
+    [InlineData("u1 ", "ana", null)]
     [InlineData("u1", " \u202E\u0007 ", null)]
     [InlineData("u1", "ana", 0)]
     [InlineData("u1", "ana", -5)]
@@ -118,6 +119,30 @@ public class SessionTests
         var name = LiveEventValidator.Validate(candidate).Event!.Username;
         Assert.StartsWith("anax", name);
         Assert.True(name.Length <= 40);
+    }
+
+    [Fact]
+    public void El_mismo_identificador_en_dos_proveedores_son_dos_personas()
+    {
+        var session = TestData.Session();
+        session.Join("ana");
+        session.Handle(TestData.Event(LiveEventType.Join, "ana") with { Provider = "otro" });
+        Assert.Equal(2, session.Race.Ranking.Count);
+    }
+
+    [Fact]
+    public void Tras_un_reinicio_no_repite_regalos_ni_numeros_de_carrera()
+    {
+        var gift = TestData.Event(LiveEventType.Gift, "ana", TestData.Rose(3, "r1"));
+        var session = new LiveSession(
+            "s1",
+            TestData.Rules,
+            new SpeedProfile(TestData.Straight, TestData.Rules),
+            new SessionPast(7, [gift]));
+        Assert.Equal(8, session.Race.Number);
+        Assert.Equal(EventOutcome.Duplicate, session.Handle(gift));
+        session.Give("ana", TestData.Rose(4, "r1"));
+        Assert.Equal(4, session.Car("ana").BoostSeconds, 6); // Solo la unidad nueva.
     }
 
     [Fact]

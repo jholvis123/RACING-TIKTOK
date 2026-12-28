@@ -1,5 +1,13 @@
 # Cambios
 
+## Fase 4: base de datos
+
+- Carreras, clasificaciones, espectadores y sucesos se guardan en SQL Server.
+- La carrera continúa si la base de datos cae, y lo pendiente se guarda al volver.
+- Un reinicio del servidor no repite regalos ni borra el historial.
+- API de carreras, con clave para iniciar y finalizar.
+- Dos proveedores pueden usar el mismo identificador de espectador sin mezclarse.
+
 ## Fase 3: motor y simulador
 
 - Motor de carrera autoritativo en .NET 10, con sesiones independientes y reglas configurables.

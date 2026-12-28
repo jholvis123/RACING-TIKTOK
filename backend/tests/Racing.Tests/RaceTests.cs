@@ -53,14 +53,14 @@ public class RaceTests
         session.Join("luis");
         session.Give("luis", TestData.Rose(3));
         session.Run(191);
-        var result = Assert.Single(session.History);
-        Assert.Equal(["luis", "ana"], result.Standings.Select(s => s.PlayerId));
+        var result = session.Race.Result!;
+        Assert.Equal(["luis", "ana"], result.Standings.Select(s => s.PlayerId.ExternalId));
         Assert.True(result.Standings[0].Distance > result.Standings[1].Distance);
 
         var official = result.Standings[0].Distance;
         session.Run(5);
         Assert.Equal(0, session.Car("luis").Speed); // Se ha detenido tras la meta.
-        Assert.Equal(official, session.History.Single().Standings[0].Distance);
+        Assert.Equal(official, session.Race.Result!.Standings[0].Distance);
         Assert.Equal(1, session.Car("luis").Position);
     }
 
@@ -74,7 +74,7 @@ public class RaceTests
             session.Run(40);
             session.Give("u7", TestData.Rose(2));
             session.Run(152);
-            return session.History.Single().Standings.Select(s => (s.PlayerId, s.Distance));
+            return session.Race.Result!.Standings.Select(s => (s.PlayerId.ExternalId, s.Distance));
         }
         Assert.Equal(Play(), Play());
     }
@@ -85,7 +85,7 @@ public class RaceTests
         var session = TestData.Session();
         foreach (var user in Enumerable.Range(1, 200)) session.Join($"u{user}");
         session.Run(191);
-        var standings = session.History.Single().Standings;
+        var standings = session.Race.Result!.Standings;
         Assert.InRange(standings[0].Distance - standings[^1].Distance, 0.1, 60);
     }
 

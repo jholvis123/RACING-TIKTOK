@@ -9,9 +9,10 @@ public enum RaceStatus
     Cancelled,
 }
 
-public sealed record RaceStanding(string PlayerId, string Username, int Position, double Distance);
+public sealed record RaceStanding(PlayerId PlayerId, string Username, int Position, double Distance);
 
-public sealed record RaceResult(Guid RaceId, string RaceName, IReadOnlyList<RaceStanding> Standings);
+/// <summary>Clasificación final, del primero al último.</summary>
+public sealed record RaceResult(IReadOnlyList<RaceStanding> Standings);
 
 /// <summary>
 /// Una carrera. Gana quien recorre más distancia en el tiempo fijado. Avanza en pasos de
@@ -23,7 +24,7 @@ public sealed class Race
 
     private readonly RaceRules rules;
     private readonly SpeedProfile track;
-    private readonly Dictionary<string, RacePlayer> byId = [];
+    private readonly Dictionary<PlayerId, RacePlayer> byId = [];
     private List<RacePlayer> ranking = [];
     private long phaseSteps;
 
@@ -60,7 +61,7 @@ public sealed class Race
         _ => 0,
     };
 
-    public RacePlayer? Find(string playerId) => byId.GetValueOrDefault(playerId);
+    public RacePlayer? Find(PlayerId playerId) => byId.GetValueOrDefault(playerId);
 
     /// <summary>
     /// Da un coche al espectador, también con la carrera en marcha: sale de la línea de salida con
@@ -103,8 +104,6 @@ public sealed class Race
         }
         Rank();
         Result = new RaceResult(
-            Id,
-            Name,
             [.. ranking.Select(r => new RaceStanding(r.Player.Id, r.Player.Username, r.Position, r.Distance))]);
         Enter(RaceStatus.Finished);
     }

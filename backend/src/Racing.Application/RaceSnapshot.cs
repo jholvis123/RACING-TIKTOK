@@ -56,7 +56,7 @@ internal static class SnapshotMapper
     {
         var finished = race == RaceStatus.Finished;
         return new RacerDto(
-            racer.Player.Id,
+            racer.Player.Id.ToString(),
             racer.Player.Username,
             racer.Player.Color,
             Math.Round(racer.Distance, 2),

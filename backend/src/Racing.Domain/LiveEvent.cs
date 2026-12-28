@@ -23,6 +23,8 @@ public sealed record LiveEvent
     public required string Username { get; init; }
     public required DateTimeOffset Timestamp { get; init; }
 
+    public PlayerId PlayerId => new(Provider, UserId);
+
     /// <summary>Obligatorio si es un regalo.</summary>
     public Gift? Gift { get; init; }
 }

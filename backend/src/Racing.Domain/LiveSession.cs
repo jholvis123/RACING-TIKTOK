@@ -10,6 +10,9 @@ public sealed record FeedEntry(
     int GiftCount,
     string? Streak = null);
 
+/// <param name="Events">Del más antiguo al más reciente.</param>
+public sealed record SessionPast(int LastRaceNumber, IReadOnlyList<LiveEvent> Events);
+
 /// <summary>
 /// Un LIVE: sus espectadores y sus carreras, una tras otra. Las sesiones no comparten estado.
 /// No es segura entre hilos; quien la aloja debe sincronizar el acceso.
@@ -17,8 +20,9 @@ public sealed record FeedEntry(
 public sealed class LiveSession
 {
     private const int FeedSize = 8;
-    private const int RememberedEvents = 20_000;
-    private const int HistorySize = 100;
+
+    /// <summary>Sucesos recordados para no procesarlos dos veces.</summary>
+    public const int RememberedEvents = 20_000;
 
     private static readonly string[] Palette =
     [
@@ -27,22 +31,30 @@ public sealed class LiveSession
 
     private readonly RaceRules rules;
     private readonly SpeedProfile track;
-    private readonly Dictionary<string, Player> players = [];
+    private readonly Dictionary<PlayerId, Player> players = [];
     private readonly RecentKeys<bool> processedEvents = new(RememberedEvents);
     private readonly RecentKeys<int> streakUnits = new(RememberedEvents);
     private readonly List<FeedEntry> feed = [];
-    private readonly Queue<RaceResult> history = new();
     private long activity;
     private long feedEntries;
     private long steps;
     private int playersCreated;
 
-    public LiveSession(string id, RaceRules rules, SpeedProfile track)
+    /// <param name="past">Lo ocurrido antes de reiniciar el servidor, si lo hubo.</param>
+    public LiveSession(string id, RaceRules rules, SpeedProfile track, SessionPast? past = null)
     {
         Id = id;
         this.rules = rules;
         this.track = track;
-        Race = CreateRace(1);
+        foreach (var liveEvent in past?.Events ?? [])
+        {
+            processedEvents.Set(EventKey(liveEvent), true);
+            if (liveEvent.Gift is { } gift)
+            {
+                NewUnits(liveEvent, gift);
+            }
+        }
+        Race = CreateRace((past?.LastRaceNumber ?? 0) + 1);
     }
 
     public string Id { get; }
@@ -54,12 +66,9 @@ public sealed class LiveSession
     /// <summary>Del más antiguo al más reciente.</summary>
     public IReadOnlyCollection<FeedEntry> Feed => feed;
 
-    /// <summary>Resultados cerrados. En la Fase 4 pasarán a la base de datos.</summary>
-    public IReadOnlyCollection<RaceResult> History => history;
-
     public EventOutcome Handle(LiveEvent liveEvent)
     {
-        var key = $"{liveEvent.Provider}:{liveEvent.EventId}";
+        var key = EventKey(liveEvent);
         if (processedEvents.TryGet(key, out _))
         {
             return EventOutcome.Duplicate;
@@ -68,7 +77,7 @@ public sealed class LiveSession
 
         if (liveEvent.Type == LiveEventType.Leave)
         {
-            return Disconnect(liveEvent.UserId);
+            return Disconnect(liveEvent.PlayerId);
         }
 
         // Cualquier interacción da un coche: el aviso de entrada puede haberse perdido.
@@ -92,13 +101,9 @@ public sealed class LiveSession
         Race.Start();
     }
 
-    public void FinishRace()
-    {
-        Race.Finish();
-        Archive();
-    }
+    public void FinishRace() => Race.Finish();
 
-    /// <summary>Descarta la carrera actual y a los espectadores. Los resultados anteriores se conservan.</summary>
+    /// <summary>Descarta la carrera actual y a los espectadores.</summary>
     public void Reset()
     {
         Race.Cancel();
@@ -111,12 +116,7 @@ public sealed class LiveSession
     public void Step()
     {
         steps++;
-        var wasRunning = Race.Status == RaceStatus.Running;
         Race.Step();
-        if (wasRunning && Race.Status == RaceStatus.Finished)
-        {
-            Archive();
-        }
         if (Race.Status == RaceStatus.Finished && Race.PhaseIsOver)
         {
             PrepareNextRace();
@@ -129,10 +129,10 @@ public sealed class LiveSession
 
     private Player Recognize(LiveEvent liveEvent)
     {
-        if (!players.TryGetValue(liveEvent.UserId, out var player))
+        if (!players.TryGetValue(liveEvent.PlayerId, out var player))
         {
             var color = Palette[playersCreated++ % Palette.Length];
-            player = new Player(liveEvent.UserId, liveEvent.Username, color);
+            player = new Player(liveEvent.PlayerId, liveEvent.Username, color);
             players.Add(player.Id, player);
         }
         player.Username = liveEvent.Username;
@@ -171,9 +171,9 @@ public sealed class LiveSession
         return !Race.AcceptsRacers;
     }
 
-    private EventOutcome Disconnect(string userId)
+    private EventOutcome Disconnect(PlayerId playerId)
     {
-        if (!players.TryGetValue(userId, out var player))
+        if (!players.TryGetValue(playerId, out var player))
         {
             return EventOutcome.Ignored;
         }
@@ -214,6 +214,8 @@ public sealed class LiveSession
         return gift.Count - seen;
     }
 
+    private static string EventKey(LiveEvent liveEvent) => $"{liveEvent.Provider}:{liveEvent.EventId}";
+
     private static string? StreakKey(LiveEvent liveEvent, Gift gift) => gift.StreakId is null
         ? null
         : $"{liveEvent.Provider}:{liveEvent.UserId}:{gift.Id}:{gift.StreakId}";
@@ -245,15 +247,6 @@ public sealed class LiveSession
         foreach (var player in grid)
         {
             Race.Join(player);
-        }
-    }
-
-    private void Archive()
-    {
-        history.Enqueue(Race.Result!);
-        if (history.Count > HistorySize)
-        {
-            history.Dequeue();
         }
     }
 

@@ -21,9 +21,14 @@ El simulador y TikTok comparten entrada, validación y motor.
 |---|---|
 | `Racing.Domain` | Carrera, sesión, jugadores, regalos y reglas. Sin dependencias |
 | `Racing.Application` | Validación de sucesos, sesiones concurrentes y contrato de estado |
+| `Racing.Infrastructure` | Entity Framework Core: tablas, migraciones y `SqlRaceStore` |
 | `Racing.WebApi` | Reloj, SignalR, configuración y simulador |
 
-`Infrastructure` se creará en la Fase 4, con la base de datos.
+La carpeta `Races` de `Racing.WebApi` contiene la API de carreras.
+
+```
+SessionHost ─> RaceJournal (cola) ─> JournalWriterService ─> IRaceStore ─> SQL Server
+```
 
 ## Estructura de `frontend/src/app`
 
@@ -71,7 +76,8 @@ El simulador y TikTok comparten entrada, validación y motor.
 - **Una sola fuente del circuito.** `npm run track:export` genera `track.json` a partir de la pista 3D; el servidor lo usa para frenar en las curvas.
 - **Rachas.** Cada aviso trae el total acumulado y solo cuentan las unidades nuevas. Funciona aunque los avisos se repitan, se desordenen o se pierdan.
 - **Sesiones fijas.** Se definen en la configuración; un cliente no puede crear otras. Cada una tiene su bucle y su bloqueo.
-- **Estado en memoria.** Reiniciar el servidor pierde la carrera y los resultados hasta la Fase 4.
+- **La carrera no espera a la base de datos.** Los resultados y sucesos pasan por una cola, ver [Base de datos](DATABASE.md). Reiniciar el servidor cancela la carrera en curso, pero conserva el historial.
+- **Reglas de regalos en la configuración.** Hay una sola fuente; llevarlas a la base de datos solo compensa si se editan desde un panel.
 
 ## Reglas del juego
 

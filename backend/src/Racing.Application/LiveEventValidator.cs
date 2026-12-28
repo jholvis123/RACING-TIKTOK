@@ -7,8 +7,8 @@ namespace Racing.Application;
 /// <summary>Comprueba y limpia los sucesos externos antes de que lleguen al motor.</summary>
 public static class LiveEventValidator
 {
-    private const int MaxIdLength = 128;
-    private const int MaxNameLength = 40;
+    public const int MaxIdLength = 128;
+    public const int MaxNameLength = 40;
     private const int MaxUnits = 100_000;
     private const int MaxDiamonds = 1_000_000;
 
@@ -47,7 +47,9 @@ public static class LiveEventValidator
         return (candidate with { Username = username, Gift = gift with { Name = CleanName(gift.Name) } }, null);
     }
 
-    private static bool IsId(string? id) => !string.IsNullOrWhiteSpace(id) && id.Length <= MaxIdLength;
+    /// <summary>Sin espacios en los extremos: SQL Server los ignora al comparar y mezclaría identidades.</summary>
+    private static bool IsId(string? id) =>
+        !string.IsNullOrWhiteSpace(id) && id.Length <= MaxIdLength && id.Trim().Length == id.Length;
 
     /// <summary>Quita caracteres de control y de formato, que podrían alterar el texto en pantalla.</summary>
     private static string CleanName(string? name)

@@ -5,11 +5,25 @@ Dirección en desarrollo: `http://localhost:5080`. Las enumeraciones viajan en m
 | Método y ruta | Entorno | Uso |
 |---|---|---|
 | `GET /health` | Todos | Indica que el servicio responde |
+| `GET /api/races/active` | Todos | Carrera actual de cada sesión |
+| `GET /api/races?sessionId=&beforeNumber=&take=` | Todos | Carreras terminadas, de la más reciente a la más antigua. `take`: de 1 a 100 (predeterminado: 20) |
+| `GET /api/races/{id}` | Todos | Una carrera |
+| `GET /api/races/{id}/leaderboard` | Todos | Clasificación, provisional o final |
+| `POST /api/races/{id}/start` | Todos | Inicia la carrera actual. Requiere clave |
+| `POST /api/races/{id}/finish` | Todos | Finaliza la carrera actual. Requiere clave |
 | `/hubs/racing` | Todos | Estado de la carrera, ver [SignalR](SIGNALR_EVENTS.md) |
 | `GET /api/dev/simulator` | Desarrollo | Sesiones y regalos de ejemplo |
 | `POST /api/dev/sessions/{sesión}/actions` | Desarrollo | Ejecuta una acción del simulador |
 
 Fuera de desarrollo, las rutas `/api/dev` no existen y devuelven 404.
+
+El historial devuelve 503 si el servidor funciona sin base de datos.
+
+No hay una ruta para crear carreras: cada sesión prepara la siguiente por sí sola.
+
+## Administración
+
+Iniciar y finalizar exigen la cabecera `X-Admin-Key` con el valor de `Racing:AdminKey` (32 caracteres o más). Se define fuera del repositorio, con `dotnet user-secrets` o la variable `Racing__AdminKey`. Si no se define, ambas rutas devuelven siempre 401.
 
 ## Acciones del simulador
 

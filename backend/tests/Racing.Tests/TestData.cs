@@ -27,6 +27,8 @@ internal static class TestData
         Gift = gift,
     };
 
+    public static PlayerId Id(string user) => new("test", user);
+
     public static EventOutcome Join(this LiveSession session, string user) =>
         session.Handle(Event(LiveEventType.Join, user));
 
@@ -44,5 +46,5 @@ internal static class TestData
     }
 
     public static RacePlayer Car(this LiveSession session, string user) =>
-        session.Race.Find(user) ?? throw new InvalidOperationException($"{user} no tiene coche.");
+        session.Race.Find(Id(user)) ?? throw new InvalidOperationException($"{user} no tiene coche.");
 }
