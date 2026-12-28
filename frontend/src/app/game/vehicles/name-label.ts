@@ -1,19 +1,22 @@
-import { Sprite, SpriteMaterial } from 'three';
+import { Sprite, SpriteMaterial, Vector3 } from 'three';
 
 import { VEHICLE } from '../config/scene-config';
+import { WorldBox } from '../state/label-layout';
 import { createCanvasTexture } from '../engine/canvas-texture';
 
 const MAX_CHARACTERS = 16;
 const WIDTH = 320;
 const HEIGHT = 72;
 /** Tamaño en metros. */
-export const LABEL_WIDTH = 2.3;
-export const LABEL_HEIGHT = (LABEL_WIDTH * HEIGHT) / WIDTH;
-export const ROOF_CLEARANCE = 1.6;
+const LABEL_WIDTH = 2;
+const LABEL_HEIGHT = (LABEL_WIDTH * HEIGHT) / WIDTH;
+const ROOF_CLEARANCE = 1.42;
 
 /** Etiqueta con el nombre del jugador, siempre orientada a la cámara. */
 export class NameLabel {
   readonly sprite: Sprite;
+  /** Espacio que ocupa sobre el coche, en metros. */
+  box: WorldBox = { width: LABEL_WIDTH, bottom: 0, top: LABEL_HEIGHT };
 
   constructor(username: string, color: string) {
     const texture = createCanvasTexture({ width: WIDTH, height: HEIGHT }, (ctx) => {
@@ -32,16 +35,27 @@ export class NameLabel {
       ctx.fillText(shorten(username), WIDTH / 2 + 10, HEIGHT / 2 + 2, WIDTH - 60);
     });
     this.sprite = new Sprite(
-      new SpriteMaterial({ map: texture, depthWrite: false, fog: false, toneMapped: false }),
+      new SpriteMaterial({
+        map: texture,
+        depthTest: false,
+        depthWrite: false,
+        fog: false,
+        toneMapped: false,
+      }),
     );
-    this.place(0);
   }
 
-  /** Mantiene un tamaño legible en pantalla y deja la base sobre el techo del coche. */
-  place(cameraDistance: number): void {
-    const growth = Math.max(1, cameraDistance / VEHICLE.labelConstantSizeFrom);
-    this.sprite.scale.set(LABEL_WIDTH * growth, LABEL_HEIGHT * growth, 1);
-    this.sprite.position.y = ROOF_CLEARANCE + (LABEL_HEIGHT * growth) / 2;
+  /** Lo sitúa sobre el techo del coche con el mismo tamaño en pantalla a cualquier distancia. */
+  place(car: Vector3, cameraDistance: number): void {
+    const growth = cameraDistance / VEHICLE.labelReferenceDistance;
+    const height = LABEL_HEIGHT * growth;
+    this.box = {
+      width: LABEL_WIDTH * growth,
+      bottom: ROOF_CLEARANCE,
+      top: ROOF_CLEARANCE + height,
+    };
+    this.sprite.scale.set(this.box.width, height, 1);
+    this.sprite.position.copy(car).setY(car.y + ROOF_CLEARANCE + height / 2);
   }
 
   dispose(): void {

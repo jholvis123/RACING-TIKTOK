@@ -1,14 +1,23 @@
-import { ACESFilmicToneMapping, PCFShadowMap, PMREMGenerator, WebGLRenderer } from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import {
+  ACESFilmicToneMapping,
+  PCFShadowMap,
+  PMREMGenerator,
+  Scene,
+  WebGLRenderer,
+  WebGLRenderTarget,
+} from 'three';
 
 import { RaceSnapshot } from '../../core/race-snapshot';
 import { RENDER } from '../config/scene-config';
+import { PostProcessing } from '../rendering/post-processing';
 import { SnapshotInterpolator } from '../state/snapshot-interpolator';
+import { THEMES } from '../theme/theme';
 import { createCircuit } from '../track/circuit';
-import { SportsCarFactory } from '../vehicles/sports-car-factory';
+import { createSky } from '../track/sky';
 import { disposeTree } from './dispose';
 import { GameLoop } from './game-loop';
 import { RaceWorld } from './race-world';
+import { RenderOptions } from './render-options';
 
 export interface RenderStats {
   readonly racers: number;
@@ -22,21 +31,33 @@ export interface RenderStats {
 export class RaceRenderer {
   private readonly renderer: WebGLRenderer;
   private readonly world: RaceWorld;
+  private readonly postProcessing: PostProcessing | null;
+  private readonly reflections: WebGLRenderTarget;
   private readonly interpolator = new SnapshotInterpolator();
   private readonly loop = new GameLoop((dt, now) => this.renderFrame(dt, now));
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    private readonly options: RenderOptions,
+  ) {
+    const theme = THEMES[options.theme];
     this.renderer = new WebGLRenderer({
       canvas,
-      antialias: true,
+      antialias: options.quality === 'baja', // Con efectos, el suavizado lo aplica su búfer.
       powerPreference: 'high-performance',
     });
     this.renderer.toneMapping = ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = theme.exposure;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
-    this.world = new RaceWorld(createCircuit(), new SportsCarFactory());
-    this.addReflections();
+    this.renderer.info.autoReset = false; // Un fotograma son varias pasadas.
+    this.world = new RaceWorld(createCircuit(), theme);
+    this.reflections = this.createReflections();
+    this.world.scene.environment = this.reflections.texture;
+    this.postProcessing =
+      options.quality === 'alta'
+        ? new PostProcessing(this.renderer, this.world.scene, this.world.chase.camera, theme)
+        : null;
   }
 
   get stats(): RenderStats {
@@ -62,29 +83,43 @@ export class RaceRenderer {
     if (width === 0 || height === 0) {
       return;
     }
-    this.renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio, RENDER.maxPixelRatio));
+    const maxRatio = this.options.quality === 'alta' ? RENDER.maxPixelRatio : 1;
+    const pixelRatio = Math.min(globalThis.devicePixelRatio, maxRatio);
+    this.renderer.setPixelRatio(pixelRatio);
     this.renderer.setSize(width, height, false);
+    this.postProcessing?.resize(width, height, pixelRatio);
     this.world.chase.setAspect(width / height);
   }
 
   dispose(): void {
     this.loop.stop();
-    this.world.scene.environment?.dispose();
+    this.postProcessing?.dispose();
+    this.reflections.dispose();
     this.world.dispose();
     this.renderer.dispose();
   }
 
   private renderFrame(dt: number, now: number): void {
     this.world.update(this.interpolator.sample(now), dt);
-    this.renderer.render(this.world.scene, this.world.chase.camera);
+    this.renderer.info.reset();
+    if (this.postProcessing) {
+      this.postProcessing.render(dt, this.world.boostLevel);
+    } else {
+      this.renderer.render(this.world.scene, this.world.chase.camera);
+    }
+    this.renderer.autoClear = false;
+    this.renderer.render(this.world.overlay, this.world.chase.camera);
+    this.renderer.autoClear = true;
   }
 
-  private addReflections(): void {
+  /** Los coches reflejan el cielo del ambiente elegido. */
+  private createReflections(): WebGLRenderTarget {
     const generator = new PMREMGenerator(this.renderer);
-    const room = new RoomEnvironment();
-    this.world.scene.environment = generator.fromScene(room, 0.04).texture;
-    this.world.scene.environmentIntensity = 0.4;
-    disposeTree(room);
+    const studio = new Scene();
+    studio.add(createSky(this.world.uniforms, { studio: true }));
+    const target = generator.fromScene(studio, 0.015, 1, 3000);
+    disposeTree(studio);
     generator.dispose();
+    return target;
   }
 }

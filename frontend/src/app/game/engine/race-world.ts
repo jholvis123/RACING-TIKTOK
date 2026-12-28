@@ -1,88 +1,121 @@
 import {
-  AmbientLight,
-  Color,
   DirectionalLight,
-  Fog,
+  FogExp2,
+  Frustum,
   HemisphereLight,
-  PointLight,
+  Matrix4,
+  Mesh,
   Scene,
+  Sphere,
   Vector3,
 } from 'three';
 
 import { ChaseCamera } from '../camera/chase-camera';
-import { RENDER, TRACK, TRAFFIC, TURBO, VEHICLE } from '../config/scene-config';
-import { SparkParticles } from '../effects/spark-particles';
-import { TurboAssets } from '../effects/turbo-assets';
+import { RENDER, TRAFFIC, VEHICLE } from '../config/scene-config';
+import { SparkEmitter } from '../effects/spark-emitter';
+import { Trails } from '../effects/trails';
 import { FocusSelector } from '../state/focus-selector';
+import { CAR_BOX, projectBox, selectLabels } from '../state/label-layout';
 import { VisualRacer } from '../state/snapshot-interpolator';
-import { CAR_BOX, labelBox, projectBox, selectLabels } from '../state/label-layout';
 import { TrafficLayout } from '../state/traffic-layout';
-import { buildScenery, HORIZON_COLOR, SUN_DIRECTION } from '../track/scenery-builder';
+import { Theme } from '../theme/theme';
+import { createThemeUniforms, ThemeUniforms } from '../theme/theme-uniforms';
+import { buildScenery } from '../track/scenery-builder';
+import { createSky } from '../track/sky';
 import { buildTrack } from '../track/track-builder';
 import { createTrackFrame, TrackPath } from '../track/track-path';
 import { RacerView } from '../vehicles/racer-view';
-import { VehicleModelFactory } from '../vehicles/vehicle-model';
+import { VehicleFleet } from '../vehicles/vehicle-fleet';
 import { disposeTree } from './dispose';
 
 const IDLE_SPEED = 9;
+const SUN_DISTANCE = 90;
+/** Radio que incluye el coche y la sombra que proyecta al entrar en cuadro. */
+const CAR_RADIUS = 5;
+
+interface VisibleRacer {
+  readonly view: RacerView;
+  readonly distance: number;
+}
 
 /** Contenido de la escena. No depende de WebGL, por lo que se puede probar sin navegador. */
 export class RaceWorld {
   readonly scene = new Scene();
+  /** Etiquetas: se dibujan aparte, sin los efectos que les restarían nitidez. */
+  readonly overlay = new Scene();
   readonly chase = new ChaseCamera();
-  private readonly turboAssets = new TurboAssets();
-  private readonly sparks = new SparkParticles(this.turboAssets.glowTexture);
+  readonly uniforms: ThemeUniforms;
+  private readonly sky: Mesh;
+  private readonly fleet: VehicleFleet;
+  private readonly trails: Trails;
+  private readonly sparks = new SparkEmitter();
   private readonly views = new Map<string, RacerView>();
   private readonly traffic: TrafficLayout;
   private readonly focus = new FocusSelector();
-  private readonly sun = new DirectionalLight('#ffd0a0', 1.9);
-  private readonly boostLight = new PointLight('#5cc4ff', 0, 16);
+  private readonly sun: DirectionalLight;
   private readonly idleFrame = createTrackFrame();
-  private readonly sparkVelocity = new Vector3();
-  private readonly sparkColor = new Color('#7fd4ff');
-  private readonly sparkOrigin = new Vector3();
-  private sparkDebt = 0;
+  private readonly frustum = new Frustum();
+  private readonly viewProjection = new Matrix4();
+  private readonly bounds = new Sphere(new Vector3(), CAR_RADIUS);
   private idleDistance = 0;
+  private focusedBoost = 0;
 
   constructor(
     private readonly path: TrackPath,
-    private readonly factory: VehicleModelFactory,
+    theme: Theme,
   ) {
+    this.uniforms = createThemeUniforms(theme);
+    this.sky = createSky(this.uniforms);
+    this.fleet = new VehicleFleet(this.uniforms);
+    this.trails = new Trails(path);
     this.traffic = new TrafficLayout(path.length, TRAFFIC.carGap);
-    this.scene.fog = new Fog(HORIZON_COLOR, 140, 1000);
-    this.scene.add(buildTrack(path), buildScenery(path), this.sparks.points, this.boostLight);
-    this.addLights();
+    this.sun = createSun(theme);
+    this.scene.fog = new FogExp2(theme.fog, theme.fogDensity);
+    this.scene.environmentIntensity = theme.reflections;
+    this.scene.add(
+      this.sky,
+      buildTrack(path, this.uniforms),
+      buildScenery(path, this.uniforms),
+      this.fleet.group,
+      this.trails.mesh,
+      this.sparks.points,
+      this.sun,
+      this.sun.target,
+      new HemisphereLight(theme.hemisphereSky, theme.hemisphereGround, theme.hemisphereIntensity),
+    );
   }
 
   get racerCount(): number {
     return this.views.size;
   }
 
+  /** Coches dibujados en el último fotograma, por nivel de detalle. */
+  get drawnVehicles(): { near: number; far: number } {
+    return this.fleet.drawn;
+  }
+
+  /** Turbo del coche que sigue la cámara, entre 0 y 1. */
+  get boostLevel(): number {
+    return this.focusedBoost;
+  }
+
   update(racers: readonly VisualRacer[], dt: number): void {
     this.syncViews(racers);
-    const ranked = [...racers].sort((a, b) => b.distance - a.distance);
-    const slots = this.traffic.arrange(
-      ranked.map((racer) => ({ id: racer.state.id, distance: racer.distance })),
-    );
-    for (const { state, distance, speed } of racers) {
-      const view = this.views.get(state.id);
-      const slot = slots.get(state.id);
-      if (view && slot) {
-        view.update(this.path, { distance, speed, boosting: state.boosting }, slot, dt);
-      }
-    }
-    this.emitSparks(dt);
-    this.sparks.update(dt);
+    this.moveRacers(racers, dt);
     this.followFocus(racers, dt);
-    this.updateVisibility();
+    this.sky.position.copy(this.chase.camera.position);
+    const visible = this.findVisible();
+    this.drawVehicles(visible, dt);
+    this.placeLabels(visible);
+    this.sparks.update(this.views.values(), dt);
   }
 
   dispose(): void {
     this.views.forEach((view) => view.dispose());
     this.views.clear();
     this.sparks.dispose();
-    this.turboAssets.dispose();
-    this.factory.dispose();
+    this.trails.dispose();
+    this.fleet.dispose();
     this.sun.dispose();
     disposeTree(this.scene);
     this.scene.clear();
@@ -98,11 +131,27 @@ export class RaceWorld {
     }
     for (const { state } of racers) {
       const existing = this.views.get(state.id);
-      if (existing?.color === state.color && existing.username === state.username) {
+      if (existing?.matches(state)) {
         continue;
       }
       existing?.dispose();
-      this.views.set(state.id, new RacerView(state, this.factory, this.turboAssets, this.scene));
+      const view = new RacerView(state);
+      this.views.set(state.id, view);
+      this.overlay.add(view.label.sprite);
+    }
+  }
+
+  private moveRacers(racers: readonly VisualRacer[], dt: number): void {
+    const ranked = [...racers].sort((a, b) => b.distance - a.distance);
+    const slots = this.traffic.arrange(
+      ranked.map(({ state, distance }) => ({ id: state.id, distance })),
+    );
+    for (const { state, distance, speed } of racers) {
+      const slot = slots.get(state.id);
+      if (slot) {
+        const motion = { distance, speed, boosting: state.boosting };
+        this.views.get(state.id)?.update(this.path, motion, slot, dt);
+      }
     }
   }
 
@@ -111,111 +160,100 @@ export class RaceWorld {
       racers.map((racer) => racer.state),
       dt,
     );
-    const racer = racers.find((candidate) => candidate.state.id === focusId);
-    const view = racer && this.views.get(racer.state.id);
-    if (!racer || !view) {
+    const view = focusId === null ? undefined : this.views.get(focusId);
+    if (!view) {
       this.glideAlongTrack(dt);
       return;
     }
+    this.focusedBoost = view.boost;
     this.chase.update(
       {
-        id: racer.state.id,
-        position: view.root.position,
+        id: view.identity.id,
+        position: view.position,
         heading: view.heading,
-        speed: racer.speed,
-        boostLevel: view.boostLevel,
+        speed: view.speed,
+        boostLevel: view.boost,
       },
       dt,
     );
-    this.boostLight.position.copy(view.rear).setY(1.1);
-    this.boostLight.intensity = view.boostLevel * 45;
-    this.aimSun(view.root.position);
+    this.aimSun(view.position, view.heading);
   }
 
   /** Sin corredores, recorre la pista despacio en lugar de mostrar una imagen fija. */
   private glideAlongTrack(dt: number): void {
+    this.focusedBoost = 0;
     this.idleDistance += IDLE_SPEED * dt;
-    this.path.frameAt(this.idleDistance, this.idleFrame);
-    this.boostLight.intensity = 0;
+    const { position, tangent } = this.path.frameAt(this.idleDistance, this.idleFrame);
     this.chase.update(
-      {
-        id: 'idle',
-        position: this.idleFrame.position,
-        heading: this.idleFrame.tangent,
-        speed: IDLE_SPEED,
-        boostLevel: 0,
-      },
+      { id: 'idle', position, heading: tangent, speed: IDLE_SPEED, boostLevel: 0 },
       dt,
     );
-    this.aimSun(this.idleFrame.position);
+    this.aimSun(position, tangent);
   }
 
-  private emitSparks(dt: number): void {
-    this.sparkDebt += TURBO.particlesPerSecond * dt;
-    const count = Math.floor(this.sparkDebt);
-    this.sparkDebt -= count;
-    if (count === 0) {
-      return;
-    }
-    for (const view of this.views.values()) {
-      if (view.boostLevel < 0.3) {
-        continue;
-      }
-      this.sparkOrigin.copy(view.rear).setY(0.4);
-      this.sparkVelocity.copy(view.heading).multiplyScalar(view.speed * TURBO.sparkInertia);
-      for (let i = 0; i < count; i++) {
-        this.sparks.emit(this.sparkOrigin, this.sparkVelocity, this.sparkColor);
-      }
-    }
-  }
-
-  /** Oculta lo que taparía la cámara y las etiquetas que pisarían a otro coche o etiqueta. */
-  private updateVisibility(): void {
-    const camera = this.chase.camera;
+  /** Coches dentro de cámara, del más cercano al más lejano. */
+  private findVisible(): VisibleRacer[] {
+    const { camera } = this.chase;
     camera.updateMatrixWorld();
-    const visible: { view: RacerView; distance: number }[] = [];
-    for (const view of this.views.values()) {
-      const distance = view.root.position.distanceTo(camera.position);
-      view.setVisible(distance > VEHICLE.hideDistance);
-      view.showLabel(false);
-      if (view.root.visible && distance < VEHICLE.labelDistance) {
-        view.placeLabel(distance);
-        visible.push({ view, distance });
-      }
+    this.frustum.setFromProjectionMatrix(
+      this.viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    );
+    return [...this.views.values()]
+      .map((view) => ({ view, distance: view.position.distanceTo(camera.position) }))
+      .filter(({ view, distance }) => {
+        this.bounds.center.copy(view.position);
+        return distance > VEHICLE.hideDistance && this.frustum.intersectsSphere(this.bounds);
+      })
+      .sort((a, b) => a.distance - b.distance);
+  }
+
+  private drawVehicles(visible: readonly VisibleRacer[], dt: number): void {
+    this.fleet.begin();
+    this.trails.begin();
+    for (const { view, distance } of visible) {
+      this.fleet.add(view, distance < VEHICLE.lowDetailDistance);
+      this.trails.add(view);
     }
-    visible.sort((a, b) => a.distance - b.distance);
+    this.fleet.commit(dt);
+    this.trails.commit();
+  }
+
+  /** Muestra solo las etiquetas que caben enteras y no pisan otro coche ni otra etiqueta. */
+  private placeLabels(visible: readonly VisibleRacer[]): void {
+    this.views.forEach(({ label }) => (label.sprite.visible = false));
+    const { camera } = this.chase;
+    const candidates = visible.filter(({ distance }) => distance < VEHICLE.labelDistance);
+    candidates.forEach(({ view, distance }) => view.label.place(view.position, distance));
     const shown = selectLabels(
-      visible.map(({ view }) => ({
-        car: projectBox(view.root.position, CAR_BOX, camera),
-        label: projectBox(view.root.position, labelBox(view.labelObject), camera),
+      candidates.map(({ view }) => ({
+        car: projectBox(view.position, CAR_BOX, camera),
+        label: projectBox(view.position, view.label.box, camera),
       })),
     );
-    visible.forEach(({ view, distance }, i) =>
-      view.showLabel(shown[i] && distance > VEHICLE.labelMinDistance),
-    );
+    candidates.forEach(({ view, distance }, i) => {
+      view.label.sprite.visible = shown[i] && distance > VEHICLE.labelMinDistance;
+    });
   }
 
-  private addLights(): void {
-    const { shadowRange, shadowMapSize } = RENDER;
-    this.sun.castShadow = true;
-    this.sun.shadow.mapSize.setScalar(shadowMapSize);
-    this.sun.shadow.bias = -0.0008;
-    this.sun.shadow.normalBias = 0.04;
-    const shadowCamera = this.sun.shadow.camera;
-    shadowCamera.left = shadowCamera.bottom = -shadowRange;
-    shadowCamera.right = shadowCamera.top = shadowRange;
-    shadowCamera.near = 1;
-    shadowCamera.far = 220;
-    this.scene.add(
-      this.sun,
-      this.sun.target,
-      new HemisphereLight('#b9a6ff', '#4a3a48', 0.75),
-      new AmbientLight('#ffffff', 0.15),
-    );
+  /** La sombra avanza a saltos de varios téxeles para que sus bordes no tiemblen. */
+  private aimSun(position: Vector3, heading: Vector3): void {
+    const step = ((RENDER.shadowRange * 2) / RENDER.shadowMapSize) * 8;
+    const target = this.sun.target.position.copy(position).addScaledVector(heading, 12);
+    target.set(Math.round(target.x / step) * step, 0, Math.round(target.z / step) * step);
+    this.sun.position.copy(target).addScaledVector(this.uniforms.uSun.value, SUN_DISTANCE);
   }
+}
 
-  private aimSun(center: Vector3): void {
-    this.sun.target.position.copy(center);
-    this.sun.position.copy(center).addScaledVector(SUN_DIRECTION, TRACK.barrierOffset * 9);
-  }
+function createSun(theme: Theme): DirectionalLight {
+  const sun = new DirectionalLight(theme.sunColor, theme.sunIntensity);
+  sun.castShadow = true;
+  sun.shadow.mapSize.setScalar(RENDER.shadowMapSize);
+  sun.shadow.bias = -0.0006;
+  sun.shadow.normalBias = 0.03;
+  const { camera } = sun.shadow;
+  camera.left = camera.bottom = -RENDER.shadowRange;
+  camera.right = camera.top = RENDER.shadowRange;
+  camera.near = 1;
+  camera.far = 190;
+  return sun;
 }

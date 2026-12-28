@@ -8,16 +8,16 @@ export const TRACK = {
 } as const;
 
 export const CAMERA = {
-  fov: 58,
-  boostFov: 70,
+  fov: 56,
+  boostFov: 68,
   near: 0.3,
-  far: 1600,
-  distance: 9,
+  far: 2500,
+  distance: 7.8,
   /** Metros extra de separación a velocidad de referencia. */
-  speedDistance: 1.6,
-  height: 3.3,
-  lookAhead: 9,
-  lookHeight: 1.5,
+  speedDistance: 0.7,
+  height: 2.85,
+  lookAhead: 6.5,
+  lookHeight: 1.05,
   referenceSpeed: 65,
   headingRate: 5,
   zoomRate: 2.5,
@@ -44,15 +44,18 @@ export const SYNC = {
 } as const;
 
 export const VEHICLE = {
-  wheelRadius: 0.34,
-  lowDetailDistance: 75,
+  /** Coches con todo el detalle; el resto usa el modelo simplificado. */
+  maxDetailed: 28,
+  /** Tope de coches dibujados a la vez, muy por encima de los que caben en cámara. */
+  maxVisible: 256,
+  lowDetailDistance: 55,
   labelDistance: 60,
-  /** A partir de aquí la etiqueta crece con la distancia para seguir siendo legible. */
-  labelConstantSizeFrom: 13,
+  /** Distancia a la que la etiqueta mide su tamaño natural; escala para verse siempre igual. */
+  labelReferenceDistance: 11,
   /** Más cerca que esto, la etiqueta taparía la escena. */
-  labelMinDistance: 7.5,
+  labelMinDistance: 6.5,
   /** Un coche más próximo que esto taparía la cámara, así que no se dibuja. */
-  hideDistance: 7,
+  hideDistance: 6,
 } as const;
 
 export const TURBO = {
@@ -62,14 +65,14 @@ export const TURBO = {
   particleLife: 0.5,
   /** Fracción de la velocidad del coche que conservan las chispas. */
   sparkInertia: 0.82,
-  trailSamples: 11,
-  trailSpacing: 1.1,
-  /** Metros. La estela mide lo mismo a 20 que a 60 FPS. */
-  trailLength: 11,
+  trailSegments: 18,
+  /** Metros. */
+  trailLength: 9,
 } as const;
 
 export const RENDER = {
-  maxPixelRatio: 2,
-  shadowMapSize: 1024,
-  shadowRange: 38,
+  maxPixelRatio: 1.5,
+  shadowMapSize: 1536,
+  shadowRange: 26,
+  bloomRadius: 0.55,
 } as const;

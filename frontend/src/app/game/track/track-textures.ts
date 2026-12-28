@@ -1,124 +1,141 @@
 import { CanvasTexture } from 'three';
 
-import { TRACK } from '../config/scene-config';
 import { createCanvasTexture } from '../engine/canvas-texture';
 import { seededRandom } from '../engine/math';
 
-export function createAsphaltTexture(): CanvasTexture {
-  const size = 1024;
-  const options = { width: size, height: size, repeat: true, anisotropy: 8 };
-  return createCanvasTexture(options, (ctx) => {
-    const random = seededRandom(7);
-    ctx.fillStyle = '#34363f';
-    ctx.fillRect(0, 0, size, size);
-    for (let i = 0; i < 26000; i++) {
-      const tone = 34 + Math.floor(random() * 48);
-      ctx.fillStyle = `rgba(${tone},${tone},${tone + 6},0.5)`;
-      ctx.fillRect(random() * size, random() * size, 2, 2);
-    }
-    const toPixels = (meters: number) => (meters / (TRACK.roadHalfWidth * 2) + 0.5) * size;
-    // Huella de caucho en cada carril.
-    ctx.fillStyle = 'rgba(12,12,16,0.2)';
-    for (let lane = 0; lane < TRACK.laneCount; lane++) {
-      const center = (lane - (TRACK.laneCount - 1) / 2) * TRACK.laneSpacing;
-      for (const wheel of [-0.85, 0.85]) {
-        ctx.fillRect(toPixels(center + wheel) - 10, 0, 20, size);
-      }
-    }
-    ctx.fillStyle = '#e9ebf2';
-    ctx.fillRect(toPixels(-7.6), 0, 12, size);
-    ctx.fillRect(toPixels(7.6) - 12, 0, 12, size);
-    ctx.fillStyle = 'rgba(233,235,242,0.6)';
-    for (let line = 1; line < TRACK.laneCount; line++) {
-      const x = toPixels((line - TRACK.laneCount / 2) * TRACK.laneSpacing);
-      ctx.fillRect(x - 4, 0, 8, size * 0.35);
-    }
-  });
-}
+const DISPLAY_FONT = '"Arial Black", system-ui, sans-serif';
 
-export function createStripeTexture(first: string, second: string): CanvasTexture {
-  return createCanvasTexture({ width: 8, height: 64, repeat: true, anisotropy: 4 }, (ctx) => {
-    ctx.fillStyle = first;
-    ctx.fillRect(0, 0, 8, 32);
-    ctx.fillStyle = second;
-    ctx.fillRect(0, 32, 8, 32);
-  });
-}
+const ADVERTS = [
+  { text: 'RACING LIVE', background: '#e9ecf6', color: '#141a33' },
+  { text: 'TURBO', background: '#ff2f55', color: '#ffffff' },
+  { text: 'VUELTA RÁPIDA', background: '#141a33', color: '#ffd34d' },
+  { text: 'EN DIRECTO', background: '#1b63ff', color: '#ffffff' },
+] as const;
 
-export function createCheckerTexture(columns: number, rows: number): CanvasTexture {
-  const cell = 16;
-  return createCanvasTexture({ width: columns * cell, height: rows * cell }, (ctx) => {
-    for (let x = 0; x < columns; x++) {
-      for (let y = 0; y < rows; y++) {
-        ctx.fillStyle = (x + y) % 2 ? '#101116' : '#f6f7fb';
-        ctx.fillRect(x * cell, y * cell, cell, cell);
-      }
-    }
-  });
-}
-
-export function createBannerTexture(text: string): CanvasTexture {
-  return createCanvasTexture({ width: 1024, height: 128, anisotropy: 8 }, (ctx) => {
-    const gradient = ctx.createLinearGradient(0, 0, 1024, 0);
-    gradient.addColorStop(0, '#ff2d6f');
-    gradient.addColorStop(0.5, '#1a1230');
-    gradient.addColorStop(1, '#19d3e6');
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, 1024, 128);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'italic 900 84px system-ui, sans-serif';
+export function createBarrierTexture(): CanvasTexture {
+  const [width, height] = [2048, 128];
+  return createCanvasTexture({ width, height, repeat: true, anisotropy: 8 }, (ctx) => {
+    const panel = width / ADVERTS.length;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, 512, 68, 960);
+    ctx.font = `italic 900 62px ${DISPLAY_FONT}`;
+    ADVERTS.forEach(({ text, background, color }, i) => {
+      ctx.fillStyle = background;
+      ctx.fillRect(i * panel, 0, panel, height);
+      ctx.fillStyle = color;
+      ctx.fillText(text, (i + 0.5) * panel, height * 0.47, panel * 0.82);
+    });
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillRect(0, height - 16, width, 16);
+    for (let x = 0; x < width; x += 128) {
+      ctx.fillRect(x, 0, 3, height);
+    }
   });
 }
 
-/** Flecha de curva que apunta a la izquierda de quien la mira. */
-export function createChevronTexture(): CanvasTexture {
-  return createCanvasTexture({ width: 128, height: 128, anisotropy: 4 }, (ctx) => {
-    ctx.fillStyle = '#ffcf1a';
-    ctx.fillRect(0, 0, 128, 128);
-    ctx.strokeStyle = '#14141a';
-    ctx.lineWidth = 26;
+export function createCurbTexture(): CanvasTexture {
+  return createCanvasTexture({ width: 128, height: 32, repeat: true, anisotropy: 8 }, (ctx) => {
+    ctx.fillStyle = '#d8172f';
+    ctx.fillRect(0, 0, 64, 32);
+    ctx.fillStyle = '#eceef2';
+    ctx.fillRect(64, 0, 64, 32);
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    for (let x = 0; x < 128; x += 16) {
+      ctx.fillRect(x, 0, 3, 32);
+    }
+  });
+}
+
+export function createFenceTexture(): CanvasTexture {
+  return createCanvasTexture({ width: 64, height: 64, repeat: true, anisotropy: 8 }, (ctx) => {
+    ctx.strokeStyle = 'rgba(200,210,230,0.55)';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(86, 16);
-    ctx.lineTo(42, 64);
-    ctx.lineTo(86, 112);
+    ctx.moveTo(0, 0);
+    ctx.lineTo(64, 64);
+    ctx.moveTo(64, 0);
+    ctx.lineTo(0, 64);
     ctx.stroke();
   });
 }
 
-export function createWindowsTexture(): CanvasTexture {
-  return createCanvasTexture({ width: 128, height: 256 }, (ctx) => {
-    const random = seededRandom(99);
-    ctx.fillStyle = '#12101f';
-    ctx.fillRect(0, 0, 128, 256);
-    const tones = ['#ffd9a0', '#ffc070', '#9fd8ff', '#f3e9ff'];
-    for (let x = 6; x < 122; x += 15) {
-      for (let y = 6; y < 250; y += 13) {
-        if (random() < 0.42) {
-          ctx.fillStyle = tones[Math.floor(random() * tones.length)];
-          ctx.globalAlpha = 0.35 + random() * 0.65;
-          ctx.fillRect(x, y, 9, 7);
-        }
-      }
+export function drawChecker(
+  ctx: CanvasRenderingContext2D,
+  origin: number,
+  columns: number,
+  rows: number,
+  cell: number,
+): void {
+  for (let x = 0; x < columns; x++) {
+    for (let y = 0; y < rows; y++) {
+      ctx.fillStyle = (x + y) % 2 ? '#f2f3f7' : '#14151b';
+      ctx.fillRect(origin + x * cell, y * cell, cell, cell);
+    }
+  }
+}
+
+export function createCheckerTexture(): CanvasTexture {
+  return createCanvasTexture({ width: 640, height: 128, anisotropy: 8 }, (ctx) =>
+    drawChecker(ctx, 0, 20, 4, 32),
+  );
+}
+
+/** El texto va centrado y corto: en vertical solo se ve la parte central del pórtico. */
+export function createGantryTexture(text: string): CanvasTexture {
+  const [width, height] = [2048, 256];
+  return createCanvasTexture({ width, height, anisotropy: 8 }, (ctx) => {
+    const gradient = ctx.createLinearGradient(0, 0, width, 0);
+    gradient.addColorStop(0, '#10153a');
+    gradient.addColorStop(0.5, '#3a1470');
+    gradient.addColorStop(1, '#10153a');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, width, height);
+    drawChecker(ctx, 0, 4, 4, 64);
+    drawChecker(ctx, width - 256, 4, 4, 64);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `italic 900 170px ${DISPLAY_FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, width / 2, height / 2 + 8, 1420);
+  });
+}
+
+/** Doble flecha que apunta a la derecha de quien la mira. */
+export function createChevronTexture(): CanvasTexture {
+  const size = 256;
+  return createCanvasTexture({ width: size, height: size, anisotropy: 8 }, (ctx) => {
+    ctx.fillStyle = '#0c0e16';
+    ctx.fillRect(0, 0, size, size);
+    ctx.strokeStyle = ctx.fillStyle = '#ffffff';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(8, 8, size - 16, size - 16);
+    for (const x of [42, 128]) {
+      ctx.beginPath();
+      ctx.moveTo(x, 44);
+      ctx.lineTo(x + 44, 44);
+      ctx.lineTo(x + 92, 128);
+      ctx.lineTo(x + 44, 212);
+      ctx.lineTo(x, 212);
+      ctx.lineTo(x + 48, 128);
+      ctx.fill();
     }
   });
 }
 
 export function createCrowdTexture(): CanvasTexture {
-  return createCanvasTexture({ width: 512, height: 128 }, (ctx) => {
+  const [width, height] = [512, 256];
+  const shirts = ['#e8c39a', '#ffffff', '#ff4766', '#38b6ff', '#ffd34d', '#5fe08c', '#2d3350'];
+  return createCanvasTexture({ width, height, repeat: true, anisotropy: 8 }, (ctx) => {
     const random = seededRandom(31);
-    ctx.fillStyle = '#1b1c28';
-    ctx.fillRect(0, 0, 512, 128);
-    for (let y = 8; y < 128; y += 15) {
-      for (let x = 4; x < 508; x += 9) {
-        if (random() < 0.85) {
-          ctx.fillStyle = `hsl(${Math.floor(random() * 360)} 65% ${45 + random() * 25}%)`;
-          ctx.fillRect(x, y, 6, 9);
-          ctx.fillStyle = '#d9a98a';
-          ctx.fillRect(x + 1, y - 4, 4, 4);
-        }
+    ctx.fillStyle = '#1a1c28';
+    ctx.fillRect(0, 0, width, height);
+    for (let y = 4; y < height; y += 14) {
+      for (let x = 3; x < width; x += 9) {
+        if (random() < 0.12) continue;
+        ctx.fillStyle = shirts[Math.floor(random() * shirts.length)];
+        ctx.fillRect(x + random() * 2, y + 5, 6, 8);
+        ctx.fillStyle = random() < 0.5 ? '#c8926a' : '#8a5a44';
+        ctx.fillRect(x + 1.5 + random(), y, 4, 5);
       }
     }
   });

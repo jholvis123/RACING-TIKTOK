@@ -1,167 +1,221 @@
 import {
-  BoxGeometry,
+  BufferGeometry,
+  CircleGeometry,
   DoubleSide,
   Group,
   InstancedMesh,
-  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
-  Object3D,
   PlaneGeometry,
-  Quaternion,
-  Vector3,
 } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { TRACK } from '../config/scene-config';
-import { createRibbon } from './ribbon';
-import { createTrackFrame, TrackPath } from './track-path';
+import { createNeonMaterial } from '../rendering/neon-material';
+import { patchShader } from '../rendering/shader-patch';
+import { ThemeUniforms } from '../theme/theme-uniforms';
+import { buildGantry } from './gantry';
+import { besideTrack, instantiate, Placement } from './placement';
+import { createRibbon, ProfilePoint } from './ribbon';
+import { createAsphaltMaterial, createGrassMaterial } from './road-materials';
+import { TrackPath } from './track-path';
 import {
-  createAsphaltTexture,
-  createBannerTexture,
-  createCheckerTexture,
+  createBarrierTexture,
   createChevronTexture,
-  createStripeTexture,
+  createCurbTexture,
+  createFenceTexture,
 } from './track-textures';
 
-const SIGN_SPACING = 14;
-const SIGN_MIN_CURVATURE = 1 / 85;
+const SIGN_SPACING = 9;
+const SIGN_MIN_CURVATURE = 1 / 95;
+const GROUND_LEVEL = -0.18;
+const SIDES = [-1, 1] as const;
 
 /** Asfalto, bordillos, barreras, línea de salida/meta y señalización. */
-export function buildTrack(path: TrackPath): Group {
+export function buildTrack(path: TrackPath, uniforms: ThemeUniforms): Group {
   const track = new Group();
   track.name = 'track';
-  track.add(buildRoad(path), ...buildCurbs(path), ...buildBarriers(path));
-  track.add(buildStartFinish(path), buildCornerSigns(path));
+  track.add(
+    buildRoad(path, uniforms),
+    buildCurbs(path),
+    ...buildBarriers(path, uniforms),
+    buildFence(path),
+    buildGround(uniforms),
+    buildGantry(path, uniforms),
+    ...buildCornerSigns(path, uniforms),
+  );
   return track;
 }
 
-function buildRoad(path: TrackPath): Mesh {
-  const half = TRACK.roadHalfWidth;
-  const road = new Mesh(
-    createRibbon(path, { offset: -half, height: 0.02 }, { offset: half, height: 0.02 }, 16),
-    new MeshStandardMaterial({ map: createAsphaltTexture(), roughness: 0.78, metalness: 0.05 }),
-  );
+function buildRoad(path: TrackPath, uniforms: ThemeUniforms): Mesh {
+  const edge = TRACK.barrierOffset + 0.2;
+  const profile = [-edge, -TRACK.roadHalfWidth, 0, TRACK.roadHalfWidth, edge].map((offset) => ({
+    offset,
+    height: 0,
+    v: offset,
+  }));
+  const geometry = createRibbon(path, profile, { metersPerRepeat: path.length });
+  const uv = geometry.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) {
+    uv.setX(i, uv.getX(i) * path.length); // El shader del asfalto trabaja en metros.
+  }
+  const road = new Mesh(geometry, createAsphaltMaterial(uniforms));
   road.receiveShadow = true;
   return road;
 }
 
-function buildCurbs(path: TrackPath): Mesh[] {
-  const material = new MeshStandardMaterial({
-    map: createStripeTexture('#e8263f', '#f4f4f6'),
-    roughness: 0.6,
-  });
+/** Aplica el mismo perfil a ambos lados y lo une en una malla. */
+function bothSides(create: (side: -1 | 1) => BufferGeometry): BufferGeometry {
+  const parts = SIDES.map(create);
+  const merged = mergeGeometries(parts);
+  parts.forEach((part) => part.dispose());
+  return merged;
+}
+
+const profileOf = (side: number, points: readonly (readonly [number, number, number])[]) =>
+  points.map(([offset, height, v]): ProfilePoint => ({ offset: side * offset, height, v }));
+
+function buildCurbs(path: TrackPath): Mesh {
   const inner = TRACK.roadHalfWidth;
-  const outer = inner + TRACK.curbWidth;
-  const low = { inner: 0.03, outer: 0.1 };
-  return [
+  const geometry = bothSides((side) =>
     createRibbon(
       path,
-      { offset: -outer, height: low.outer },
-      { offset: -inner, height: low.inner },
-      4,
+      profileOf(side, [
+        [inner, 0.012, 0],
+        [inner + 0.35, 0.075, 0.3],
+        [inner + 0.85, 0.085, 0.75],
+        [inner + 1.1, 0.012, 1],
+      ]),
+      { metersPerRepeat: 3.2 },
     ),
-    createRibbon(
-      path,
-      { offset: inner, height: low.inner },
-      { offset: outer, height: low.outer },
-      4,
-    ),
-  ].map((geometry) => {
-    const curb = new Mesh(geometry, material);
-    curb.receiveShadow = true;
-    return curb;
-  });
-}
-
-function buildBarriers(path: TrackPath): Mesh[] {
-  const wall = new MeshStandardMaterial({
-    map: createStripeTexture('#dfe3ee', '#2b50e0'),
-    roughness: 0.5,
-    side: DoubleSide,
-  });
-  const rail = new MeshBasicMaterial({ color: '#36e0ff', side: DoubleSide });
-  return [-TRACK.barrierOffset, TRACK.barrierOffset].flatMap((offset) => [
-    new Mesh(createRibbon(path, { offset, height: 0 }, { offset, height: 0.95 }, 12), wall),
-    new Mesh(createRibbon(path, { offset, height: 1.0 }, { offset, height: 1.08 }, 12), rail),
-  ]);
-}
-
-/** En un circuito cerrado, la salida y la meta son la misma línea. */
-function buildStartFinish(path: TrackPath): Group {
-  const group = new Group();
-  group.name = 'start-finish';
-  const width = TRACK.roadHalfWidth * 2;
-
-  const line = new Mesh(
-    new PlaneGeometry(width, 2.4),
-    new MeshStandardMaterial({ map: createCheckerTexture(20, 3), roughness: 0.7 }),
   );
-  line.rotation.x = -Math.PI / 2;
-  line.position.y = 0.045;
-  line.receiveShadow = true;
-
-  const metal = new MeshStandardMaterial({ color: '#23263a', roughness: 0.4, metalness: 0.7 });
-  const postGeometry = new BoxGeometry(0.7, 8.4, 0.7);
-  const posts = [-1, 1].map((side) => {
-    const post = new Mesh(postGeometry, metal);
-    post.position.set(side * (TRACK.roadHalfWidth + 2.2), 4.2, 0);
-    return post;
-  });
-  const beam = new Mesh(new BoxGeometry(width + 5.2, 2.3, 0.6), metal);
-  beam.position.y = 8;
-
-  const bannerGeometry = new PlaneGeometry(width + 4.6, 1.95);
-  const banners = [
-    { text: 'SALIDA  ·  META', z: -0.32, turn: Math.PI },
-    { text: 'RACING LIVE', z: 0.32, turn: 0 },
-  ].map(({ text, z, turn }) => {
-    const banner = new Mesh(
-      bannerGeometry,
-      new MeshBasicMaterial({ map: createBannerTexture(text), toneMapped: false }),
-    );
-    banner.position.set(0, 8, z);
-    banner.rotation.y = turn;
-    return banner;
-  });
-
-  group.add(line, beam, ...posts, ...banners);
-  alignToTrack(group, path, 0);
-  return group;
+  const curbs = new Mesh(
+    geometry,
+    new MeshStandardMaterial({ map: createCurbTexture(), roughness: 0.5, side: DoubleSide }),
+  );
+  curbs.receiveShadow = true;
+  return curbs;
 }
 
-function buildCornerSigns(path: TrackPath): InstancedMesh {
-  const placements: Matrix4[] = [];
-  const frame = createTrackFrame();
-  const up = new Vector3(0, 1, 0);
-  for (let d = 0; d < path.length; d += SIGN_SPACING) {
-    const curvature = path.curvatureAt(d);
+function buildBarriers(path: TrackPath, uniforms: ThemeUniforms): Mesh[] {
+  const wall = TRACK.barrierOffset;
+  const panels = new Mesh(
+    bothSides((side) =>
+      createRibbon(
+        path,
+        profileOf(side, [
+          [wall - 0.3, 0, 0],
+          [wall - 0.15, 0.22, 0.1],
+          [wall, 0.3, 0.13],
+          [wall + 0.02, 1.08, 0.98],
+          [wall + 0.3, 1.1, 1],
+          [wall + 0.3, 0, 1],
+        ]),
+        { metersPerRepeat: 32, reversed: side > 0 },
+      ),
+    ),
+    new MeshStandardMaterial({ map: createBarrierTexture(), roughness: 0.45, side: DoubleSide }),
+  );
+  panels.receiveShadow = true;
+  const tubes = SIDES.map(
+    (side) =>
+      new Mesh(
+        createRibbon(
+          path,
+          profileOf(side, [
+            [wall - 0.04, 1.13, 0],
+            [wall - 0.04, 1.21, 0.5],
+            [wall + 0.1, 1.23, 1],
+          ]),
+          { metersPerRepeat: 10 },
+        ),
+        createNeonMaterial(
+          side < 0 ? uniforms.uNeonLeft : uniforms.uNeonRight,
+          uniforms.uNeonIntensity,
+        ),
+      ),
+  );
+  return [panels, ...tubes];
+}
+
+function buildFence(path: TrackPath): Mesh {
+  const base = TRACK.barrierOffset + 0.2;
+  return new Mesh(
+    bothSides((side) =>
+      createRibbon(
+        path,
+        profileOf(side, [
+          [base, 1.1, 0],
+          [base, 3.2, 8],
+          [base - 0.4, 3.7, 10],
+        ]),
+        { metersPerRepeat: 0.3, step: 5 },
+      ),
+    ),
+    new MeshStandardMaterial({
+      map: createFenceTexture(),
+      transparent: true,
+      depthWrite: false,
+      side: DoubleSide,
+      roughness: 0.6,
+      metalness: 0.5,
+    }),
+  );
+}
+
+function buildGround(uniforms: ThemeUniforms): Mesh {
+  const geometry = new CircleGeometry(1500, 40).rotateX(-Math.PI / 2).translate(0, GROUND_LEVEL, 0);
+  const ground = new Mesh(geometry, createGrassMaterial(uniforms));
+  ground.receiveShadow = true;
+  return ground;
+}
+
+/** Flechas en el exterior de las curvas, orientadas a quien llega. */
+function buildCornerSigns(path: TrackPath, uniforms: ThemeUniforms): InstancedMesh[] {
+  const left: Placement[] = [];
+  const right: Placement[] = [];
+  for (let distance = 0; distance < path.length; distance += SIGN_SPACING) {
+    const curvature = path.curvatureAt(distance);
     if (Math.abs(curvature) < SIGN_MIN_CURVATURE) {
       continue;
     }
-    path.frameAt(d, frame);
-    const turnsLeft = curvature > 0;
-    const outside = (turnsLeft ? 1 : -1) * (TRACK.barrierOffset + 0.8);
-    const position = frame.position.clone().addScaledVector(frame.right, outside).setY(1.9);
-    const facing = frame.tangent.clone().negate();
-    const rotation = new Quaternion().setFromAxisAngle(up, Math.atan2(facing.x, facing.z));
-    // La textura apunta a la izquierda; en curvas a la derecha se refleja.
-    placements.push(
-      new Matrix4().compose(position, rotation, new Vector3(turnsLeft ? 1 : -1, 1, 1)),
-    );
+    const outside = curvature > 0 ? 1 : -1;
+    const { position, angle } = besideTrack(path, distance, outside * (TRACK.barrierOffset + 0.8));
+    (curvature > 0 ? left : right).push({
+      position: position.setY(2.35),
+      angle: angle + Math.PI - outside * 0.35,
+    });
   }
-  const signs = new InstancedMesh(
-    new PlaneGeometry(1.9, 1.5),
+  const material = patchShader(
     new MeshBasicMaterial({ map: createChevronTexture(), side: DoubleSide }),
-    placements.length,
+    {
+      uniforms: { uSignColor: uniforms.uNeonRight },
+      fragment: {
+        '#include <common>': '#include <common>\nuniform vec3 uSignColor;',
+        '#include <map_fragment>': /* glsl */ `
+          #include <map_fragment>
+          diffuseColor.rgb *= mix(vec3(1.0), uSignColor, step(0.3, diffuseColor.r) * 0.85) * 1.35;`,
+      },
+      key: 'corner-sign',
+    },
   );
-  signs.name = 'corner-signs';
-  placements.forEach((matrix, i) => signs.setMatrixAt(i, matrix));
-  return signs;
+  const arrowRight = new PlaneGeometry(2.1, 2.1);
+  const arrowLeft = mirrorTexture(arrowRight.clone());
+  return [
+    { geometry: arrowLeft, placements: left },
+    { geometry: arrowRight, placements: right },
+  ].map(({ geometry, placements }, i) => {
+    const signs = instantiate(geometry, material, placements);
+    signs.name = i === 0 ? 'signs-left' : 'signs-right';
+    return signs;
+  });
 }
 
-export function alignToTrack(object: Object3D, path: TrackPath, distance: number): void {
-  const frame = path.frameAt(distance, createTrackFrame());
-  object.position.copy(frame.position);
-  object.rotation.y = Math.atan2(frame.tangent.x, frame.tangent.z);
+function mirrorTexture(geometry: PlaneGeometry): PlaneGeometry {
+  const uv = geometry.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) {
+    uv.setX(i, 1 - uv.getX(i));
+  }
+  return geometry;
 }

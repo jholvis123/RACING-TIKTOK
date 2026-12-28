@@ -1,135 +1,134 @@
-import { Group, Object3D, Vector3 } from 'three';
+import { Color, Matrix4, Vector3 } from 'three';
 
 import { RacerState } from '../../core/race-snapshot';
-import { TRAFFIC } from '../config/scene-config';
-import { TurboAssets } from '../effects/turbo-assets';
-import { TurboEffect } from '../effects/turbo-effect';
+import { TRAFFIC, TURBO } from '../config/scene-config';
+import { TrailSource } from '../effects/trails';
 import { damp } from '../engine/math';
 import { TrafficLayout, TrafficSlot } from '../state/traffic-layout';
 import { createTrackFrame, TrackPath } from '../track/track-path';
 import { NameLabel } from './name-label';
-import { VehicleModel, VehicleModelFactory } from './vehicle-model';
+import { accentFor, VehiclePose } from './vehicle-pose';
 
 const REAR_OFFSET = 2.3;
 /** Un retroceso mayor que esto es una carrera nueva, no movimiento. */
 const RESTART_DISTANCE = 30;
+/** Deceleración (m/s²) a partir de la que se encienden las luces de freno. */
+const BRAKING_THRESHOLD = 4;
+const UP = new Vector3(0, 1, 0);
 
-/** Representación en escena de un jugador: coche, etiqueta y turbo propios. */
-export class RacerView {
-  readonly root = new Group();
+const clamp = (value: number, limit: number) => Math.max(-limit, Math.min(limit, value));
+
+export interface RacerMotion {
+  readonly distance: number;
+  readonly speed: number;
+  readonly boosting: boolean;
+}
+
+/** Movimiento suavizado de un jugador. No contiene mallas: de dibujarlo se ocupa la flota. */
+export class RacerView implements VehiclePose, TrailSource {
+  readonly base = new Matrix4();
+  readonly position = new Vector3();
   readonly heading = new Vector3(0, 0, 1);
   readonly rear = new Vector3();
-  readonly color: string;
-  readonly username: string;
-  private readonly model: VehicleModel;
-  private readonly label: NameLabel;
-  private readonly turbo: TurboEffect;
+  readonly paint: Color;
+  readonly accent: Color;
+  readonly label: NameLabel;
+  rolled = 0;
+  steering = 0;
+  roll = 0;
+  pitch = 0;
+  boost = 0;
+  brake = 0;
+  speed = 0;
+  rearDistance = 0;
+
   private readonly frame = createTrackFrame();
+  private readonly left = new Vector3();
+  /** Separación lateral en cada uno de los últimos metros. */
+  private readonly lateralHistory = new Float32Array(TURBO.trailLength + 2);
   private lateral = 0;
   private backOff = 0;
   private lastDistance: number | null = null;
-  private lastSpeed = 0;
-  private pitch = 0;
+  private historyDebt = 0;
 
-  constructor(
-    readonly state: Pick<RacerState, 'id' | 'username' | 'color'>,
-    factory: VehicleModelFactory,
-    turboAssets: TurboAssets,
-    private readonly world: Object3D,
-  ) {
-    this.color = state.color;
-    this.username = state.username;
-    this.model = factory.create(state.color);
-    this.label = new NameLabel(state.username, state.color);
-    this.root.name = `racer:${state.id}`;
-    this.root.add(this.model.root, this.label.sprite);
-    this.turbo = new TurboEffect(turboAssets, state.color, this.model.root, world);
-    world.add(this.root);
+  constructor(readonly identity: Pick<RacerState, 'id' | 'username' | 'color'>) {
+    this.paint = new Color(identity.color);
+    this.accent = accentFor(this.paint);
+    this.label = new NameLabel(identity.username, identity.color);
   }
 
-  get boostLevel(): number {
-    return this.turbo.level;
+  get color(): Color {
+    return this.paint;
   }
 
-  get speed(): number {
-    return this.lastSpeed;
+  matches({ username, color }: Pick<RacerState, 'username' | 'color'>): boolean {
+    return this.identity.username === username && this.identity.color === color;
   }
 
-  update(
-    path: TrackPath,
-    motion: { distance: number; speed: number; boosting: boolean },
-    slot: TrafficSlot,
-    dt: number,
-  ): void {
-    const lateralBefore = this.lateral;
+  lateralAt(meters: number): number {
+    return this.lateralHistory[Math.min(this.lateralHistory.length - 1, Math.floor(meters))];
+  }
+
+  update(path: TrackPath, motion: RacerMotion, slot: TrafficSlot, dt: number): void {
+    const previousLateral = this.lateral;
     this.moveToSlot(slot, motion.distance, dt);
-
     const distance = motion.distance - this.backOff;
     path.frameAt(distance, this.frame);
-    this.root.position
-      .copy(this.frame.position)
-      .addScaledVector(this.frame.right, this.lateral)
-      .setY(0.03);
+    this.rearDistance = distance - REAR_OFFSET;
+    this.rolled += motion.speed * dt;
+    this.recordLateral(motion.speed * dt);
+
+    const drift = dt > 0 ? (this.lateral - previousLateral) / dt : 0;
+    const slide = clamp(drift / Math.max(motion.speed, 12), 0.22);
+    this.place(slide);
 
     const curvature = path.curvatureAt(distance);
-    const drift = dt > 0 ? (this.lateral - lateralBefore) / dt : 0;
-    const slide = Math.max(-0.22, Math.min(0.22, drift / Math.max(motion.speed, 12)));
-    this.heading.copy(this.frame.tangent).addScaledVector(this.frame.right, slide).normalize();
-    this.root.rotation.y = Math.atan2(this.heading.x, this.heading.z);
-    this.leanBody(motion.speed, curvature, dt);
-
-    this.rear.copy(this.root.position).addScaledVector(this.heading, -REAR_OFFSET);
-    this.turbo.update(motion.boosting, this.rear, this.frame.right, dt);
-    const steering = Math.max(-0.4, Math.min(0.4, curvature * 9 - slide));
-    this.model.update({ speed: motion.speed, steering, boostLevel: this.turbo.level }, dt);
-  }
-
-  setVisible(visible: boolean): void {
-    this.root.visible = visible;
-    this.turbo.setTrailVisible(visible);
-  }
-
-  get labelObject(): Object3D {
-    return this.label.sprite;
-  }
-
-  placeLabel(cameraDistance: number): void {
-    this.label.place(cameraDistance);
-  }
-
-  showLabel(visible: boolean): void {
-    this.label.sprite.visible = visible;
+    this.steering = clamp(curvature * 6 - slide * 2, 0.4);
+    this.updateBody(motion, curvature, slide, dt);
   }
 
   dispose(): void {
-    this.turbo.dispose();
     this.label.dispose();
-    this.model.dispose();
-    this.world.remove(this.root);
+  }
+
+  private place(slide: number): void {
+    const { position, tangent, right } = this.frame;
+    this.position.copy(position).addScaledVector(right, this.lateral);
+    this.heading.copy(tangent).addScaledVector(right, slide).normalize();
+    this.left.crossVectors(UP, this.heading);
+    this.base.makeBasis(this.left, UP, this.heading).setPosition(this.position);
+    this.rear.copy(this.position).addScaledVector(this.heading, -REAR_OFFSET);
+  }
+
+  private updateBody(motion: RacerMotion, curvature: number, slide: number, dt: number): void {
+    const acceleration = dt > 0 ? (motion.speed - this.speed) / dt : 0;
+    this.speed = motion.speed;
+    this.boost = damp(this.boost, motion.boosting ? 1 : 0, motion.boosting ? 8 : 4, dt);
+    this.brake = damp(this.brake, acceleration < -BRAKING_THRESHOLD ? 1 : 0, 9, dt);
+    const lean = clamp(curvature * motion.speed ** 2 * 0.0011 + slide * 0.35, 0.05);
+    this.roll = damp(this.roll, -lean, 5, dt);
+    this.pitch = damp(this.pitch, this.brake * 0.012 - this.boost * 0.016, 5, dt);
   }
 
   private moveToSlot(slot: TrafficSlot, distance: number, dt: number): void {
-    const targetLateral = TrafficLayout.lateralOffset(slot.lane);
+    const target = TrafficLayout.lateralOffset(slot.lane);
     const restarted = this.lastDistance === null || distance < this.lastDistance - RESTART_DISTANCE;
-    this.lateral = restarted
-      ? targetLateral
-      : damp(this.lateral, targetLateral, TRAFFIC.lateralRate, dt);
-    this.backOff = restarted
-      ? slot.backOff
-      : damp(this.backOff, slot.backOff, TRAFFIC.backOffRate, dt);
     this.lastDistance = distance;
+    if (restarted) {
+      this.lateral = target;
+      this.backOff = slot.backOff;
+      this.lateralHistory.fill(target);
+      return;
+    }
+    this.lateral = damp(this.lateral, target, TRAFFIC.lateralRate, dt);
+    this.backOff = damp(this.backOff, slot.backOff, TRAFFIC.backOffRate, dt);
   }
 
-  /** Balanceo de la carrocería: cabecea al acelerar o frenar y se inclina en curva. */
-  private leanBody(speed: number, curvature: number, dt: number): void {
-    const acceleration = dt > 0 ? (speed - this.lastSpeed) / dt : 0;
-    this.lastSpeed = speed;
-    const wantedPitch = Math.max(-0.025, Math.min(0.025, -acceleration * 0.0016));
-    this.pitch = damp(this.pitch, wantedPitch, 6, dt);
-    this.model.root.rotation.x = this.pitch;
-    this.model.root.rotation.z = Math.max(
-      -0.04,
-      Math.min(0.04, -curvature * speed * speed * 0.0012),
-    );
+  private recordLateral(traveled: number): void {
+    this.historyDebt += traveled;
+    const steps = Math.min(this.lateralHistory.length, Math.floor(this.historyDebt));
+    this.historyDebt -= Math.floor(this.historyDebt);
+    this.lateralHistory.copyWithin(steps, 0);
+    this.lateralHistory.fill(this.lateral, 0, Math.max(1, steps));
   }
 }
