@@ -2,35 +2,45 @@ import { BufferGeometry, Float32BufferAttribute } from 'three';
 
 import { createTrackFrame, TrackPath } from './track-path';
 
-export interface RibbonEdge {
+export interface ProfilePoint {
   /** Metros a la derecha del eje de la pista (negativo: izquierda). */
   readonly offset: number;
   readonly height: number;
+  /** Coordenada de textura transversal. */
+  readonly v: number;
 }
 
-/** Banda cerrada que recorre el circuito entre dos bordes paralelos al eje. */
+export interface RibbonOptions {
+  readonly metersPerRepeat: number;
+  readonly step?: number;
+  /** Invierte la textura a lo largo, para que los rótulos se lean desde la pista. */
+  readonly reversed?: boolean;
+}
+
+/** Extruye un perfil a lo largo del circuito. La textura avanza en U. */
 export function createRibbon(
   path: TrackPath,
-  left: RibbonEdge,
-  right: RibbonEdge,
-  metersPerRepeat: number,
+  profile: readonly ProfilePoint[],
+  { metersPerRepeat, step = 2.5, reversed = false }: RibbonOptions,
 ): BufferGeometry {
-  const segments = Math.round(path.length / 3);
-  const repeats = Math.round(path.length / metersPerRepeat); // Entero: sin corte en la unión.
+  const segments = Math.round(path.length / step);
+  // Repeticiones enteras: la textura encaja al cerrar la vuelta.
+  const repeats = Math.max(1, Math.round(path.length / metersPerRepeat)) * (reversed ? -1 : 1);
+  const columns = profile.length;
   const positions: number[] = [];
   const uvs: number[] = [];
   const indices: number[] = [];
   const frame = createTrackFrame();
   for (let i = 0; i <= segments; i++) {
-    path.frameAt((i / segments) * path.length, frame);
-    const { position: p, right: r } = frame;
-    for (const edge of [left, right]) {
-      positions.push(p.x + r.x * edge.offset, edge.height, p.z + r.z * edge.offset);
-      uvs.push(edge === left ? 0 : 1, (i / segments) * repeats);
+    const t = i / segments;
+    const { position, right } = path.frameAt(t * path.length, frame);
+    for (const { offset, height, v } of profile) {
+      positions.push(position.x + right.x * offset, height, position.z + right.z * offset);
+      uvs.push(repeats * t, v);
     }
-    if (i < segments) {
-      const a = i * 2;
-      indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    for (let c = 0; i < segments && c < columns - 1; c++) {
+      const a = i * columns + c;
+      indices.push(a, a + 1, a + columns, a + 1, a + columns + 1, a + columns);
     }
   }
   const geometry = new BufferGeometry();

@@ -1,4 +1,4 @@
-import { Object3D, PerspectiveCamera, Vector3 } from 'three';
+import { PerspectiveCamera, Vector3 } from 'three';
 
 /** Rectángulo en coordenadas de pantalla normalizadas (-1 a 1). */
 export interface ScreenBox {
@@ -20,19 +20,10 @@ export interface LabelCandidate {
   readonly label: ScreenBox;
 }
 
-export const CAR_BOX: WorldBox = { width: 2.1, bottom: 0, top: 1.25 };
+export const CAR_BOX: WorldBox = { width: 2.1, bottom: 0, top: 1.35 };
 
 const center = new Vector3();
 const point = new Vector3();
-
-export function labelBox(sprite: Object3D): WorldBox {
-  const halfHeight = sprite.scale.y / 2;
-  return {
-    width: sprite.scale.x,
-    bottom: sprite.position.y - halfHeight,
-    top: sprite.position.y + halfHeight,
-  };
-}
 
 export function projectBox(origin: Vector3, box: WorldBox, camera: PerspectiveCamera): ScreenBox {
   center.copy(origin).applyMatrix4(camera.matrixWorldInverse);

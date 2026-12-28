@@ -18,8 +18,9 @@ export function disposeTree(root: Object3D): void {
   root.removeFromParent();
 }
 
+/** Las texturas que solo conoce un shader se registran en `userData` para liberarlas aquí. */
 export function disposeMaterial(material: Material): void {
-  for (const value of Object.values(material)) {
+  for (const value of [...Object.values(material), ...Object.values(material.userData)]) {
     if (value instanceof Texture) {
       value.dispose();
     }

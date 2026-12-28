@@ -12,6 +12,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RaceSnapshot } from '../../core/race-snapshot';
 import { RaceStateSource } from '../../core/race-state-source';
 import { RaceRenderer } from '../../game/engine/race-renderer';
+import { parseRenderOptions } from '../../game/engine/render-options';
 import { RaceHud } from './hud/race-hud';
 
 /** Pantalla que se transmite en el LIVE: solo dibuja el estado que recibe. */
@@ -38,7 +39,7 @@ export class Broadcast {
     const canvas = this.canvas().nativeElement;
     let renderer: RaceRenderer;
     try {
-      renderer = new RaceRenderer(canvas);
+      renderer = new RaceRenderer(canvas, parseRenderOptions(globalThis.location.search));
     } catch (error) {
       console.error('No se pudo iniciar la escena 3D', error);
       this.message.set('Este navegador no puede mostrar la carrera en 3D');
