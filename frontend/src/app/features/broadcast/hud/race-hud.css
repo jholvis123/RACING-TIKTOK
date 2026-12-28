@@ -1,12 +1,11 @@
 /*
  * Las unidades cqw siguen al ancho del escenario (1cqw = 10,8 px a 1080 de ancho).
- * TikTok superpone el perfil arriba y el chat abajo: el HUD evita ambas zonas.
+ * Evita las franjas que tapa TikTok, definidas en broadcast.css.
  */
 :host {
   --hud-panel: rgb(8 9 18 / 88%);
   --hud-muted: #c3c8da;
   --hud-accent: #4fd8ff;
-  --safe-top: 14cqw;
   --content-top: 30cqw;
 
   position: absolute;

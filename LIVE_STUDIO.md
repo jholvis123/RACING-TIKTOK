@@ -1,0 +1,92 @@
+# Transmitir con TikTok LIVE Studio
+
+**Falta probarlo en LIVE Studio.** La pantalla se ha comprobado en Chromium a 1080×1920. Los pasos dentro de LIVE Studio y los comandos de Windows se basan en documentación, no en una prueba.
+
+## 1. Preparar (una sola vez)
+
+1. Configura tu SQL Server, ver [README](README.md#guardar-los-resultados).
+2. Crea tres claves distintas. En PowerShell, cada ejecución da una:
+
+   ```powershell
+   [guid]::NewGuid().ToString("N")
+   ```
+
+3. Guárdalas desde `backend/src/Racing.WebApi/`:
+
+   ```powershell
+   dotnet user-secrets set "Racing:ScreenKey" "clave-1"
+   dotnet user-secrets set "Racing:BridgeKey" "clave-2"
+   dotnet user-secrets set "Racing:AdminKey" "clave-3"
+   ```
+
+4. Configura el [Bridge](bridge/README.md) con la segunda clave.
+
+## 2. Arrancar
+
+1. Prepara la pantalla desde `frontend/`. Repítelo solo al actualizar el juego:
+
+   ```powershell
+   npm run build
+   ```
+
+2. Arranca el servidor desde `backend/src/Racing.WebApi/`:
+
+   ```powershell
+   dotnet run --launch-profile live
+   ```
+
+   Este modo no incluye el simulador y exige las claves.
+
+3. La pantalla está en `http://localhost:5080/#clave=clave-1`. La clave desaparece de la barra de direcciones al abrirla.
+4. Arranca el Bridge cuando empiece el LIVE.
+
+## 3. Llevar la pantalla a LIVE Studio
+
+Usa una escena vertical. Prueba las opciones en este orden:
+
+| Opción | Cómo | Ten en cuenta |
+|---|---|---|
+| A. Enlace | Añade una fuente de enlace o página web con la dirección de la pantalla, a 1080×1920 | Es la más directa. Las guías consultadas no coinciden en si todas las versiones la tienen |
+| B. OBS | Lienzo de OBS a 1080×1920, fuente de navegador del mismo tamaño e **Iniciar cámara virtual**. En LIVE Studio, añade esa cámara | Conserva la resolución completa. Consume algo más |
+| C. Ventana | Abre la pantalla en su propia ventana y captúrala | En un monitor de 1080 líneas la imagen mide como mucho unos 607×1080 y se ve menos nítida |
+
+Para la opción C, este comando abre una ventana sin barra de direcciones que sigue dibujando aunque otra la tape:
+
+```powershell
+start chrome "--app=http://localhost:5080/#clave=clave-1 --user-data-dir=$env:TEMP\racing-live --disable-features=CalculateNativeWinOcclusion"
+```
+
+No la minimices: el navegador deja de dibujar.
+
+## 4. Ensayo
+
+Añade `?ensayo=si` antes de `#clave`:
+
+```
+http://localhost:5080/?ensayo=si#clave=clave-1
+```
+
+Verás los FPS, el mínimo alcanzado, la resolución real y, en rojo, las franjas que el juego supone tapadas por TikTok. Haz un LIVE de prueba y míralo desde un móvil:
+
+- **Resolución:** debe indicar 1080×1920 en las opciones A y B.
+- **Fluidez:** si baja de 30 FPS, añade `calidad=baja`: `?ensayo=si&calidad=baja`.
+- **Franjas:** compáralas con el perfil y el chat reales. Se ajustan con `--safe-top` y `--safe-bottom` en `broadcast.css`.
+
+**Quita `ensayo=si` antes del LIVE de verdad.**
+
+Con las franjas estimadas, el chat taparía parte del coche protagonista. La cámara se ajustará cuando haya una medida real.
+
+## Durante el LIVE
+
+- Desactiva la suspensión del PC y de la pantalla.
+- Si el servidor se reinicia, la pantalla se reconecta sola. La carrera en curso se cancela y empieza otra.
+- Si falla la tarjeta gráfica, la pantalla avisa y se recarga a los 5 s. La carrera sigue en el servidor.
+- El juego no tiene sonido.
+- No muestres el Bridge, la terminal del servidor ni el enlace con la clave.
+
+| Mensaje en pantalla | Qué hacer |
+|---|---|
+| Conectando con la carrera | Comprueba que el servidor está en marcha |
+| Sin acceso: revisa la clave del enlace | La clave no es la de `Racing:ScreenKey` |
+| Esperando a los primeros corredores | Nadie ha entrado aún. Si hay público, revisa el Bridge |
+| Este navegador no puede mostrar la carrera en 3D | Activa la aceleración por hardware en el navegador u OBS |

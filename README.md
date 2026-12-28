@@ -2,7 +2,7 @@
 
 Juego de carreras 3D en vertical (9:16) para transmitir en TikTok LIVE Studio. Cada espectador tendrá su coche y podrá impulsarlo con regalos.
 
-**Estado:** Fase 7. El motor de carrera funciona en el servidor, guarda los resultados en SQL Server y se prueba con un simulador. El Bridge que lo conecta con TikTok está hecho, pero falta probarlo con un LIVE real.
+**Estado:** Fase 8. El motor de carrera funciona en el servidor, guarda los resultados en SQL Server y se prueba con un simulador. El Bridge que lo conecta con TikTok está hecho, pero falta probarlo con un LIVE real, igual que la captura en LIVE Studio.
 
 ## Requisitos
 
@@ -35,7 +35,12 @@ Parámetros de la pantalla:
 - `?sesion=principal`. Las sesiones se definen en `appsettings.json`.
 - `?ambiente=atardecer|noche|dia`. Predeterminado: `atardecer`.
 - `?calidad=alta|baja`. Usa `baja` si la escena no va fluida.
+- `?ensayo=si`. Muestra los FPS, la resolución y las franjas que tapa TikTok.
 - `#clave=...`, al final del enlace. Solo hace falta si el servidor tiene una clave de pantalla, ver [API](API.md#acceso).
+
+### Transmitir
+
+El servidor entrega la pantalla y no hace falta `npm start`. Los pasos están en [Transmitir con LIVE Studio](LIVE_STUDIO.md).
 
 ### Conectar con TikTok
 
@@ -58,7 +63,7 @@ La base de datos y sus tablas se crean al arrancar.
 | `backend/` | `dotnet test` | Pruebas del motor, la API y la base de datos |
 | `bridge/` | `pytest` | Pruebas del Bridge |
 | `frontend/` | `npm test -- --watch=false` | Pruebas de la pantalla |
-| `frontend/` | `npm run build` | Paquete de producción |
+| `frontend/` | `npm run build` | Pantalla definitiva, que deja en `wwwroot` del servidor |
 | `frontend/` | `npm run verify:prod` | Comprueba que ese paquete no incluye el simulador |
 | `frontend/` | `npm run track:check` | Comprueba que el backend usa el circuito actual |
 
@@ -70,6 +75,7 @@ Si cambias el circuito en `circuit.ts`, ejecuta `npm run track:export`.
 
 - [Arquitectura](ARCHITECTURE.md)
 - [API](API.md)
+- [Transmitir con LIVE Studio](LIVE_STUDIO.md)
 - [Integración con TikTok](TIKTOK_INTEGRATION.md)
 - [Base de datos](DATABASE.md)
 - [SignalR](SIGNALR_EVENTS.md)

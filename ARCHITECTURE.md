@@ -52,6 +52,7 @@ EventSource (TikTokLive) ─> Supervisor ─> EventSender (cola) ─> POST /api/
 | `core/` | Contrato de estado y conexión con el servidor |
 | `dev/` | Panel del simulador; no entra en producción |
 | `features/broadcast/` | Pantalla que se transmite |
+| `features/broadcast/rehearsal/` | Medidas para preparar el LIVE, con `?ensayo=si` |
 | `features/broadcast/hud/` | Encabezado, clasificación, eventos, regalos, cuenta atrás y podio |
 | `game/track/` | Trazado, pista, cielo y entorno |
 | `game/vehicles/` | Flota, material y movimiento de cada jugador |
@@ -77,11 +78,15 @@ EventSource (TikTokLive) ─> Supervisor ─> EventSender (cola) ─> POST /api/
 - **Materiales ampliados.** `patchShader` modifica los materiales de Three.js y falla de forma visible si una versión nueva cambia sus fragmentos.
 - **`dev/` solo existe en desarrollo.** `angular.json` añade su ruta mediante `fileReplacements`.
 - **HUD en unidades `cqw`.** Escala con el ancho del escenario y conserva el diseño en cualquier resolución 9:16.
-- **Zonas libres.** El HUD deja libres la parte superior y la inferior, donde TikTok superpone el perfil y el chat. Las medidas son aproximadas y se ajustan en `race-hud.css`; falta contrastarlas con un LIVE real.
+- **Zonas libres.** El HUD deja libres la parte superior y la inferior, donde TikTok superpone el perfil y el chat. Las medidas son aproximadas y se ajustan en `broadcast.css`; falta contrastarlas con un LIVE real.
 - **Etiquetas selectivas.** Solo se muestran las que caben enteras y no pisan otro coche ni otra etiqueta. Tienen prioridad los coches cercanos.
 - **Los comentarios no se muestran.** Solo se indica quién comenta, porque el texto no está moderado.
 - **Iconos:** `@lucide/angular` (licencia ISC); solo se incluyen los utilizados.
 - **Administración aparte.** La pantalla de transmisión no contiene controles. El panel tendrá su propia ruta y autenticación cuando exista el backend.
+
+- **El servidor entrega la pantalla.** `npm run build` la deja en `wwwroot`. Una sola dirección y un solo proceso, sin CORS.
+- **Recargar ante un fallo de vídeo.** La pantalla no guarda nada propio: recargarla es más seguro que reconstruir la escena por partes.
+- **Entorno `Live`.** Transmitir desde el propio PC exige lo mismo que producción, pero lee las claves de los secretos de usuario y crea las tablas.
 
 ### Motor
 

@@ -10,6 +10,10 @@ using Racing.WebApi.Simulator;
 var builder = WebApplication.CreateBuilder(args);
 var enums = new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseUpper, allowIntegerValues: false);
 
+if (builder.Environment.IsLive())
+{
+    builder.Configuration.AddUserSecrets<Program>();
+}
 builder.Services.AddRacing(builder.Configuration, builder.Environment);
 builder.Services.AddProblemDetails();
 builder.Services.ConfigureHttpJsonOptions(json => json.SerializerOptions.Converters.Add(enums));
@@ -28,6 +32,7 @@ app.UseExceptionHandler(new ExceptionHandlerOptions
         (error as BadHttpRequestException)?.StatusCode ?? StatusCodes.Status500InternalServerError,
 });
 app.UseStatusCodePages();
+app.UseScreen();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapGet("/health", () => Results.Ok());

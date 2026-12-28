@@ -2,12 +2,34 @@
 
 ## Automáticas
 
-- `dotnet test`: 65 pruebas, 5 de ellas contra SQL Server real, de duración, clasificación, determinismo, regalos, rachas, duplicados, reconexión, aislamiento entre sesiones, validación, persistencia, claves de acceso, sucesos del Bridge, avisos, SignalR y ausencia del simulador en producción.
-- `npm test -- --watch=false`: 65 pruebas de HUD, conexión, etiquetas, trazado, interpolación, carriles, cámara, escena, coche, turbo, shaders, liberación de recursos y bucle.
+- `dotnet test`: 66 pruebas, 5 de ellas contra SQL Server real, de duración, clasificación, determinismo, regalos, rachas, duplicados, reconexión, aislamiento entre sesiones, validación, persistencia, claves de acceso, sucesos del Bridge, avisos, SignalR y ausencia del simulador en producción.
+- `npm test -- --watch=false`: 69 pruebas de HUD, conexión, etiquetas, trazado, interpolación, carriles, cámara, escena, coche, turbo, shaders, liberación de recursos y bucle.
 
 - `pytest`, en `bridge/`: 31 pruebas de interpretación de mensajes, reconexión, duplicados, cola, configuración y errores. Los mensajes se construyen con las clases de TikTokLive y pasan por su bucle de lectura real.
 
 Dos de las pruebas del Bridge usan un servidor real y se omiten si no se definen `RACING_TEST_URL` y `RACING_TEST_KEY`, su `Racing:BridgeKey`.
+
+## Transmisión (Fase 8)
+
+**No se ha probado en LIVE Studio ni con GPU.** Recorrido en Chromium con la pantalla definitiva, el modo `live`, SQL Server y sucesos enviados por la entrada del Bridge:
+
+| Comprobación | Resultado |
+|---|---|
+| Tamaño del lienzo con una fuente de 1080×1920 | 1080×1920 |
+| Paneles, de la salida al podio | Dentro de la zona que se supone visible |
+| Pérdida de vídeo provocada | Aviso, recarga y vuelta a la misma carrera |
+| Simulador y sus rutas | 404 |
+| Clave en la barra de direcciones y en el registro del servidor | No aparece |
+
+Sesión continua de 16 minutos, con 60 espectadores y regalos cada segundo, en calidad baja y a 270×480:
+
+| Medida | Minuto 1 | Minuto 16 |
+|---|---|---|
+| Memoria de JavaScript | 9,3 MB | 9,7 MB |
+| Nodos de la página | 479 | 416 |
+| Memoria del servidor | 212 MB | 192 MB |
+
+Se completaron cinco carreras, sin recargas ni errores. No mide la memoria de vídeo.
 
 ## Bridge (Fase 7)
 
@@ -86,4 +108,5 @@ Memoria: con 3.220 altas de jugadores con turbo, las geometrías (33) y las text
 - Conexión con un LIVE real, ver [Integración con TikTok](TIKTOK_INTEGRATION.md#primera-prueba-en-un-live).
 - FPS en el equipo de transmisión, en calidad alta y baja. **Estas cifras no demuestran que se soporten 200 jugadores.**
 - Captura en TikTok LIVE Studio y zonas que tapa su interfaz.
-- Resistencia de 15, 30 y 60 minutos.
+- Franjas que tapa TikTok, con el modo de ensayo.
+- Resistencia de 30 y 60 minutos, y cualquier duración en el equipo de transmisión.

@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const DIST = 'dist/frontend/browser';
+const DIST = '../backend/src/Racing.WebApi/wwwroot';
 const FORBIDDEN = ['api/dev', 'JOIN_AGAIN'];
 
 const bundles = readdirSync(DIST, { recursive: true }).filter((file) => file.endsWith('.js'));

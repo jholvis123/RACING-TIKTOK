@@ -1,0 +1,7 @@
+<div class="zone top">Perfil de TikTok</div>
+<div class="zone bottom">Chat de TikTok</div>
+@if (sample(); as current) {
+  <p class="stats">
+    {{ current.fps }} FPS · mínimo {{ current.lowest }} · {{ current.resolution }}
+  </p>
+}
