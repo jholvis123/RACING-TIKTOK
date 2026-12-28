@@ -81,8 +81,8 @@ internal static class SnapshotMapper
     }
 
     private static InteractionDto ToInteraction(LiveSession session, RaceRules rules) => new(
-        Math.Min(session.CrowdLikes, rules.CrowdLikeGoal),
-        rules.CrowdLikeGoal,
+        Math.Min(session.CrowdLikes, session.CrowdLikeGoal),
+        session.CrowdLikeGoal,
         session.IsCrowdBoosting,
         session.Race.IsFinalSprint,
         session.Spotlight is { } spotlight ? new SpotlightDto(spotlight.PlayerId.ToString(), spotlight.Tier) : null,

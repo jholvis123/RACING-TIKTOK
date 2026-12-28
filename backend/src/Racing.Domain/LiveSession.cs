@@ -50,6 +50,7 @@ public sealed class LiveSession
     /// <param name="past">Lo ocurrido antes de reiniciar el servidor, si lo hubo.</param>
     public LiveSession(string id, RaceRules rules, SpeedProfile track, SessionPast? past = null)
     {
+        CrowdLikeGoal = rules.MinCrowdLikeGoal;
         Id = id;
         this.rules = rules;
         this.track = track;
@@ -75,6 +76,9 @@ public sealed class LiveSession
 
     /// <summary>Likes del público hacia el próximo impulso para todos.</summary>
     public int CrowdLikes { get; private set; }
+
+    /// <summary>Meta actual. No cambia a mitad de camino: se fija en la salida y al alcanzarla.</summary>
+    public int CrowdLikeGoal { get; private set; }
 
     /// <summary>El público acaba de alcanzar la meta y todos los coches tienen impulso.</summary>
     public bool IsCrowdBoosting => Race.Status == RaceStatus.Running && crowdBoostSeconds > 0;
@@ -237,6 +241,10 @@ public sealed class LiveSession
     private EventOutcome ReceiveLikes(Player player, int likes)
     {
         CrowdLikes += likes;
+        if (Race.AcceptsRacers && Race.Find(player.Id) is { } racer)
+        {
+            racer.AddMomentum(likes * rules.SpeedPerLike * SprintFactor, rules);
+        }
         player.PendingLikes += likes;
         var boosts = player.PendingLikes / rules.LikesPerBoost;
         player.PendingLikes %= rules.LikesPerBoost;
@@ -248,11 +256,16 @@ public sealed class LiveSession
     private void BoostCrowdAtGoal()
     {
         crowdBoostSeconds = Math.Max(0, crowdBoostSeconds - Race.StepSeconds);
-        if (Race.Status != RaceStatus.Running || CrowdLikes < rules.CrowdLikeGoal)
+        if (Race.Status == RaceStatus.Countdown)
+        {
+            SetCrowdGoal();
+        }
+        if (Race.Status != RaceStatus.Running || CrowdLikes < CrowdLikeGoal)
         {
             return;
         }
-        CrowdLikes %= rules.CrowdLikeGoal;
+        CrowdLikes %= CrowdLikeGoal;
+        SetCrowdGoal();
         crowdBoostSeconds = rules.CrowdBoostSeconds;
         foreach (var racer in Race.Ranking)
         {
@@ -260,11 +273,16 @@ public sealed class LiveSession
         }
     }
 
+    private void SetCrowdGoal() =>
+        CrowdLikeGoal = Math.Max(rules.MinCrowdLikeGoal, Race.Ranking.Count * rules.CrowdLikesPerRacer);
+
+    private double SprintFactor => Race.IsFinalSprint ? rules.FinalSprintFactor : 1;
+
     private void GiveBoost(Player player, double seconds)
     {
         if (Race.AcceptsRacers && Race.Find(player.Id) is { } racer)
         {
-            racer.AddBoost(seconds * (Race.IsFinalSprint ? rules.FinalSprintFactor : 1), rules);
+            racer.AddBoost(seconds * SprintFactor, rules);
         }
         else
         {

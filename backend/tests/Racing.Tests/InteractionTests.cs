@@ -35,6 +35,60 @@ public class InteractionTests
     }
 
     [Fact]
+    public void Sin_participar_se_avanza_despacio_y_cuanto_mas_se_toca_mas_se_corre()
+    {
+        var session = Running("quieto", "lento", "rapido");
+        for (var second = 0; second < 40; second++)
+        {
+            Like(session, "lento", 1);
+            Like(session, "rapido", 5);
+            session.Run(1);
+        }
+        const double kmh = 3.6;
+        Assert.InRange(session.Car("quieto").Speed * kmh, 9, 11);
+        Assert.InRange(session.Car("lento").Speed * kmh, 25, 45);
+        Assert.InRange(session.Car("rapido").Speed * kmh, 120, Rules.MaxSpeed * kmh);
+        Assert.Equal(["rapido", "lento", "quieto"], session.Race.Ranking.Select(r => r.Player.Id.ExternalId));
+
+        // Al dejar de tocar, pierde la mitad de lo ganado cada 10 s.
+        var gained = session.Car("lento").Momentum;
+        session.Run(Rules.MomentumHalfLife);
+        Assert.Equal(gained / 2, session.Car("lento").Momentum, 3);
+    }
+
+    [Fact]
+    public void Ni_tocando_sin_parar_se_alcanza_a_quien_envia_un_regalo()
+    {
+        var session = Running("toca", "regala");
+        Like(session, "toca", 49);
+        Like(session, "toca", 49);
+        session.Run(12);
+        session.Give("regala", Worth(20));
+        for (var second = 0; second < 7; second++)
+        {
+            Like(session, "toca", 6);
+            session.Run(1);
+        }
+        Assert.InRange(session.Car("toca").Speed, 0, Rules.CruiseSpeed * (1 + Rules.PaceVariation));
+        Assert.True(session.Car("regala").Speed > session.Car("toca").Speed);
+        session.Run(3); // Agotado el impulso, conserva inercia en lugar de clavarse.
+        Assert.False(session.Car("regala").IsBoosting);
+        Assert.True(session.Car("regala").Speed > 40);
+    }
+
+    [Fact]
+    public void Los_likes_de_la_cuenta_atras_dan_ventaja_en_la_salida()
+    {
+        var session = TestData.Session();
+        session.Join("ana");
+        session.Join("luis");
+        session.Run(5);
+        Like(session, "luis", 30);
+        session.Run(7);
+        Assert.Equal("luis", session.Race.Ranking[0].Player.Id.ExternalId);
+    }
+
+    [Fact]
     public void Un_aviso_de_likes_repetido_no_cuenta_y_no_hace_olvidar_los_regalos()
     {
         var session = Running("ana");
@@ -56,6 +110,20 @@ public class InteractionTests
         session.Run(Rules.CrowdBoostSeconds + 0.1);
         Assert.False(session.IsCrowdBoosting);
         Assert.All(session.Race.Ranking, r => Assert.Equal(0, r.BoostSeconds));
+    }
+
+    [Fact]
+    public void La_meta_crece_con_los_coches_pero_no_a_mitad_de_camino()
+    {
+        var session = Running([.. Enumerable.Range(1, 10).Select(i => $"u{i}")]);
+        Assert.Equal(1500, session.CrowdLikeGoal);
+        for (var i = 11; i <= 20; i++) session.Join($"u{i}");
+        session.Step();
+        Assert.Equal(1500, session.CrowdLikeGoal);
+        Like(session, "u1", 1500);
+        session.Step();
+        Assert.True(session.IsCrowdBoosting);
+        Assert.Equal((0, 3000), (session.CrowdLikes, session.CrowdLikeGoal));
     }
 
     [Fact]

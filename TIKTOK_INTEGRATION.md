@@ -57,8 +57,9 @@ Quien ya estaba en el LIVE antes de arrancar el Bridge recibe su coche con su pr
 1. Instala el [Bridge](bridge/README.md) e inicia un LIVE.
 2. Ejecuta `--prueba` y comprueba que aparecen una entrada, un comentario, un seguidor y unos likes.
 3. Pide una Rosa y anota su `id`. Si no es `5655`, corrige `Racing:Rules:GiftPoints` en `appsettings.json`.
-4. Pide una racha: el contador debe crecer en cada aviso.
-5. Repite con el juego en marcha.
+4. Toca la pantalla durante 10 s y compara las líneas `LIKE` con tus toques. La velocidad de los coches depende de ellas: si TikTok avisa de pocos, sube `Racing:Rules:SpeedPerLike`.
+5. Pide una racha: el contador debe crecer en cada aviso.
+6. Repite con el juego en marcha.
 
 ## Cambiar de proveedor
 

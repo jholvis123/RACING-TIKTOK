@@ -30,6 +30,9 @@ public sealed class RacePlayer
     /// <summary>Metros por segundo.</summary>
     public double Speed { get; private set; }
 
+    /// <summary>Velocidad ganada con likes e impulsos (m/s), que se va perdiendo.</summary>
+    public double Momentum { get; private set; }
+
     /// <summary>Impulso pendiente de gastar.</summary>
     public double BoostSeconds { get; private set; }
     public bool IsBoosting { get; private set; }
@@ -44,13 +47,24 @@ public sealed class RacePlayer
     internal void AddBoost(double seconds, RaceRules rules) =>
         BoostSeconds = Math.Min(rules.MaxBoostSeconds, BoostSeconds + seconds);
 
+    internal void AddMomentum(double speed, RaceRules rules) =>
+        Momentum = Math.Min(rules.CruiseSpeed - rules.BaseSpeed, Momentum + speed);
+
     internal void Drive(double raceSeconds, double dt, RaceRules rules, SpeedProfile track)
     {
         var pace = 1 + rules.PaceVariation * Math.Sin(2 * Math.PI * (raceSeconds / pacePeriod + pacePhase));
         IsBoosting = SpendBoost(dt, rules);
+        Momentum *= Math.Pow(0.5, dt / rules.MomentumHalfLife);
+        // Un impulso lleva al máximo a cualquiera, haya tocado o no la pantalla.
+        var cruise = IsBoosting ? rules.CruiseSpeed : rules.BaseSpeed + Momentum;
         var factor = IsBoosting ? rules.BoostFactor : 1;
-        var target = Math.Min(rules.CruiseSpeed * pace, track.LimitAt(Distance)) * factor;
+        var target = Math.Min(cruise * pace, track.LimitAt(Distance)) * factor;
         Move(Math.Min(target, rules.MaxSpeed), dt, rules);
+        if (IsBoosting)
+        {
+            // Al acabar el impulso queda la inercia de la velocidad alcanzada.
+            Momentum = Math.Clamp(Speed - rules.BaseSpeed, Momentum, rules.CruiseSpeed - rules.BaseSpeed);
+        }
     }
 
     /// <summary>Frenada tras la meta: solo visual, el resultado ya está cerrado.</summary>

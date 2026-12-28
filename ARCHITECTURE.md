@@ -117,18 +117,20 @@ Se configuran en la sección `Racing:Rules` de `appsettings.json`.
 
 - Gana quien recorre más distancia en 180 s. A igual distancia, quien entró antes.
 - Quien entra tarde sale desde la línea de salida, con distancia 0.
-- Un regalo acelera el coche un 30 %. Un regalo mayor alarga el impulso, no lo hace más rápido.
+- Sin participar, un coche avanza a 10 km/h. Cada like suma 2 km/h, hasta 216, y lo ganado se reduce a la mitad cada 10 s: hay que seguir tocando.
+- Los likes de la cuenta atrás no se pierden: dan ventaja en la salida.
+- Un regalo lanza el coche hacia los 280 km/h, haya tocado o no la pantalla, y deja inercia al acabar. Un regalo mayor alarga el impulso, no lo hace más rápido.
 - Cada punto son 0,4 s de impulso, hasta 60 s acumulados. Un diamante es un punto; la Rosa vale 10.
 - El impulso se gasta en tramos de 10 s con 2 s de descanso. Los segundos sobrantes no se pierden: siguen tras el descanso, mientras dure la carrera.
 - Un regalo cuenta aunque su aviso llegue tarde. Una salida atrasada no desconecta a quien ya volvió.
 - La velocidad nunca supera 80 m/s.
-- El ritmo de cada coche oscila un 3 %, sin favorecer a nadie de forma permanente. Esa diferencia es menor que la que aporta una Rosa.
+- El ritmo de cada coche oscila un 3 %, sin favorecer a nadie de forma permanente.
 - Quien se desconecta conserva su coche en la carrera, pero no sale en la siguiente si no vuelve.
 - TikTok no avisa de quién se va: tras 15 minutos sin actividad (`InactiveSeconds`) no se sale en la siguiente carrera. Cualquier interacción devuelve el coche.
 - Un regalo recibido durante el podio se guarda para la siguiente carrera, con sus monedas y el coche dorado.
-- Cada 50 likes de una persona dan 2 s de impulso a su coche. Cada 500 de todo el público dan 5 s a todos.
+- Cada 50 likes de una persona dan 2 s de impulso a su coche. Al alcanzar todo el público 150 por coche, con un mínimo de 500, son 5 s para todos. Esa meta no cambia a mitad de camino.
 - Un regalo, o una racha, de 30 monedas o más lleva la cámara a quien lo envía durante 5 s. Desde 500 son 10 s y su coche es dorado hasta el final de la carrera.
-- En los últimos 30 s, los regalos y los likes propios dan el doble de impulso.
+- En los últimos 30 s, los regalos y los likes propios cuentan el doble.
 - Los coches derrapan y chirrían cuando toman una curva cerca del límite de agarre. Es solo imagen y sonido: no afecta al resultado.
 - Los likes no se guardan en la base de datos ni aparecen en la lista de eventos: son demasiados.
 - Caben 200 coches por carrera. Si hay más espectadores, salen los de actividad más reciente.

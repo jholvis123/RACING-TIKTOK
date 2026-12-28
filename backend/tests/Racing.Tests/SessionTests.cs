@@ -25,11 +25,12 @@ public class SessionTests
         var car = session.Car("ana");
         session.Handle(TestData.Event(LiveEventType.Leave, "ana"));
         Assert.False(car.Player.IsConnected);
+        var before = car.Distance;
         session.Run(10);
         session.Join("ana");
         Assert.True(car.Player.IsConnected);
         Assert.Same(car, session.Car("ana"));
-        Assert.True(car.Distance > 1000);
+        Assert.True(car.Distance > before);
     }
 
     [Fact]

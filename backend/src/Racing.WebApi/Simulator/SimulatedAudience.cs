@@ -54,7 +54,14 @@ public sealed class SimulatedAudience(Random random, TimeProvider clock)
     public IEnumerable<LiveEvent> RepeatLast() => last is null ? [] : [last];
 
     /// <summary>Actividad espontánea de un segundo de LIVE.</summary>
-    public IEnumerable<LiveEvent> Improvise() => Like(random.Next(1, 40)).Concat(ImproviseOne());
+    public IEnumerable<LiveEvent> Improvise() => Tap().Concat(ImproviseOne());
+
+    /// <summary>Unos tocan mucho, otros poco y uno de cada cuatro nada.</summary>
+    private IEnumerable<LiveEvent> Tap() =>
+        [.. connected
+            .Select((id, i) => (Id: id, Likes: i % 4 == 0 ? 0 : random.Next(i % 9 + 1)))
+            .Where(tap => tap.Likes > 0)
+            .Select(tap => Create(LiveEventType.Like, tap.Id) with { Likes = tap.Likes })];
 
     private IEnumerable<LiveEvent> ImproviseOne() => random.NextDouble() switch
     {

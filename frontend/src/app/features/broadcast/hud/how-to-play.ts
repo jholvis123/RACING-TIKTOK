@@ -30,10 +30,13 @@ export class HowToPlay {
         text: `Regalos y likes: turbo x${guide.finalSprintFactor}`,
       };
     }
+    const tap = { icon: 'like', title: '¡Tap, tap!', text: 'cada like acelera tu coche' };
     const tips = [
+      tap,
       { icon: 'comment', title: 'Comenta', text: 'y tu coche sale a correr' },
       { icon: 'like', title: `${guide.likesPerBoost} likes`, text: 'turbo para tu coche' },
-      { icon: 'gift', title: 'Un regalo', text: 'acelera tu coche' },
+      { icon: 'gift', title: 'Un regalo', text: 'lanza tu coche a tope' },
+      tap,
       {
         icon: 'camera',
         title: `${guide.bigGiftDiamonds} monedas`,

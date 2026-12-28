@@ -23,7 +23,16 @@ public sealed record RaceRules
     /// </summary>
     public double InactiveSeconds { get; init; } = 900;
 
-    /// <summary>Velocidad de crucero en recta, en m/s.</summary>
+    /// <summary>Velocidad en m/s de quien no participa: 10 km/h.</summary>
+    public double BaseSpeed { get; init; } = 2.8;
+
+    /// <summary>Lo que suma cada like, en m/s: 2 km/h.</summary>
+    public double SpeedPerLike { get; init; } = 0.55;
+
+    /// <summary>Segundos en los que se pierde la mitad de la velocidad ganada. Hay que seguir tocando.</summary>
+    public double MomentumHalfLife { get; init; } = 10;
+
+    /// <summary>Velocidad máxima en recta solo con likes, en m/s. Con un impulso se parte de ella.</summary>
     public double CruiseSpeed { get; init; } = 60;
 
     /// <summary>Límite absoluto en m/s, con cualquier impulso.</summary>
@@ -63,8 +72,12 @@ public sealed record RaceRules
     public int LikesPerBoost { get; init; } = 50;
     public double LikeBoostSeconds { get; init; } = 2;
 
-    /// <summary>Likes de todo el público que dan impulso a todos los coches a la vez.</summary>
-    public int CrowdLikeGoal { get; init; } = 500;
+    /// <summary>
+    /// Likes de todo el público que dan impulso a todos los coches a la vez: los de cada coche en
+    /// carrera, con un mínimo. Con una meta fija, un público grande la alcanzaría sin parar.
+    /// </summary>
+    public int CrowdLikesPerRacer { get; init; } = 150;
+    public int MinCrowdLikeGoal { get; init; } = 500;
     public double CrowdBoostSeconds { get; init; } = 5;
 
     /// <summary>Monedas desde las que un regalo, o una racha, es grande.</summary>
@@ -107,13 +120,15 @@ public sealed record RaceRules
         Require(CountdownSeconds >= 0 && RaceSeconds > 0 && ResultsSeconds >= 0, "las duraciones");
         Require(MaxRacers > 0 && MaxViewers >= MaxRacers, "MaxRacers y MaxViewers");
         Require(InactiveSeconds > 0, "InactiveSeconds");
+        Require(BaseSpeed > 0 && BaseSpeed <= CruiseSpeed, "BaseSpeed");
+        Require(SpeedPerLike >= 0 && MomentumHalfLife > 0, "la velocidad por likes");
         Require(CruiseSpeed > 0 && MaxSpeed >= CruiseSpeed, "CruiseSpeed y MaxSpeed");
         Require(Acceleration > 0 && Braking > 0 && Grip > 0, "la aceleración, la frenada y el agarre");
         Require(PaceVariation is >= 0 and < 0.5, "PaceVariation");
         Require(BoostFactor >= 1 && BoostSecondsPerPoint >= 0 && MaxBoostSeconds >= 0, "los impulsos");
         Require(BoostBurstSeconds > 0 && BoostRestSeconds >= 0, "los tramos de impulso");
         Require(PointsPerDiamond >= 0 && GiftPoints.Values.All(p => p >= 0), "los puntos de los regalos");
-        Require(LikesPerBoost > 0 && CrowdLikeGoal > 0, "las metas de likes");
+        Require(LikesPerBoost > 0 && CrowdLikesPerRacer >= 0 && MinCrowdLikeGoal > 0, "las metas de likes");
         Require(LikeBoostSeconds >= 0 && CrowdBoostSeconds >= 0, "los impulsos por likes");
         Require(BigGiftDiamonds > 0 && LegendaryGiftDiamonds > BigGiftDiamonds, "los regalos grandes");
         Require(BigSpotlightSeconds >= 0 && LegendarySpotlightSeconds >= 0, "los segundos de cámara");
