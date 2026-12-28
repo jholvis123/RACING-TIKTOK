@@ -14,6 +14,9 @@ public sealed class Player(PlayerId id, string username, string color)
     public string Color { get; } = color;
     public bool IsConnected { get; internal set; } = true;
 
+    /// <summary>Hora de su suceso más reciente: los avisos pueden llegar desordenados.</summary>
+    internal DateTimeOffset LastEventAt { get; set; }
+
     /// <summary>Orden de su última actividad en la sesión.</summary>
     internal long LastSeen { get; set; }
 

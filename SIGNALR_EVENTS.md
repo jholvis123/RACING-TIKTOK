@@ -13,4 +13,20 @@ Cada envío contiene el estado completo, así que perder uno no importa. Tras re
 
 Una racha de regalos es un solo suceso: conserva su `id` y su `count` crece.
 
-Los avisos sueltos (`PlayerJoined`, `PlayerBoosted`…) y el control de acceso se abordarán en la Fase 6.
+## Avisos puntuales
+
+`WatchEvents(sesión)` suscribe a los avisos, que son independientes del estado completo. La pantalla no los usa: un aviso puede perderse en una reconexión y el estado ya lo incluye todo. Sirven para otros clientes, como un panel o un marcador, y el simulador los muestra.
+
+| Aviso | Contenido | Cuándo |
+|---|---|---|
+| `PlayerJoined` | Espectador | Recibe un coche con la carrera abierta |
+| `PlayerBoosted` | Espectador, regalo, unidades e impulso pendiente | Un regalo suma impulso. En una racha, uno por aviso |
+| `RaceStarted` | Nombre, duración y participantes | Empieza a correr el tiempo |
+| `LeaderboardUpdated` | Diez primeros | Cambia el orden de esos puestos; hasta 10 por segundo |
+| `RaceFinished` | Clasificación oficial completa | Termina la carrera |
+
+No existe `PlayerFinished`: la carrera es por tiempo y todos terminan a la vez, así que `RaceFinished` ya lo dice todo en un solo mensaje.
+
+## Acceso
+
+El hub exige la clave de pantalla, ver [API](API.md#acceso). El cliente la entrega con `accessTokenFactory`. En la pantalla se escribe al final del enlace: `#clave=...`.

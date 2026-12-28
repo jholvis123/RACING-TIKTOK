@@ -49,6 +49,11 @@ public sealed partial class RaceEngineService(
     {
         try
         {
+            var events = hub.Clients.Group(RacingHub.EventsGroupOf(session.Id));
+            foreach (var notice in session.TakeNotices())
+            {
+                await SendAsync(events, notice).WaitAsync(stoppingToken);
+            }
             var group = hub.Clients.Group(RacingHub.GroupOf(session.Id));
             await group.RaceUpdated(session.Snapshot()).WaitAsync(stoppingToken);
         }
@@ -57,6 +62,16 @@ public sealed partial class RaceEngineService(
             LogBroadcastFailed(error, session.Id);
         }
     }
+
+    private static Task SendAsync(IRacingClient client, RaceNotice notice) => notice switch
+    {
+        PlayerJoined joined => client.PlayerJoined(joined),
+        PlayerBoosted boosted => client.PlayerBoosted(boosted),
+        RaceStarted started => client.RaceStarted(started),
+        RaceFinished finished => client.RaceFinished(finished),
+        LeaderboardUpdated leaderboard => client.LeaderboardUpdated(leaderboard),
+        _ => throw new ArgumentOutOfRangeException(nameof(notice)),
+    };
 
     [LoggerMessage(LogLevel.Warning, "La sesión {Session} acumuló retraso y descartó {Seconds:F1} s")]
     private partial void LogClockGap(string session, double seconds);

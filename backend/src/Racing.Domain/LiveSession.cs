@@ -77,7 +77,7 @@ public sealed class LiveSession
 
         if (liveEvent.Type == LiveEventType.Leave)
         {
-            return Disconnect(liveEvent.PlayerId);
+            return Disconnect(liveEvent);
         }
 
         // Cualquier interacción da un coche: el aviso de entrada puede haberse perdido.
@@ -135,8 +135,12 @@ public sealed class LiveSession
             player = new Player(liveEvent.PlayerId, liveEvent.Username, color);
             players.Add(player.Id, player);
         }
-        player.Username = liveEvent.Username;
-        player.IsConnected = true;
+        if (liveEvent.Timestamp >= player.LastEventAt)
+        {
+            player.Username = liveEvent.Username;
+            player.IsConnected = true;
+            player.LastEventAt = liveEvent.Timestamp;
+        }
         player.LastSeen = ++activity;
         ForgetOldestViewer();
         return player;
@@ -171,14 +175,16 @@ public sealed class LiveSession
         return !Race.AcceptsRacers;
     }
 
-    private EventOutcome Disconnect(PlayerId playerId)
+    private EventOutcome Disconnect(LiveEvent liveEvent)
     {
-        if (!players.TryGetValue(playerId, out var player))
+        // Un aviso de salida atrasado no echa a quien ya ha vuelto.
+        if (!players.TryGetValue(liveEvent.PlayerId, out var player) || liveEvent.Timestamp < player.LastEventAt)
         {
             return EventOutcome.Ignored;
         }
         // Su coche sigue en carrera: al volver lo recupera donde esté.
         player.IsConnected = false;
+        player.LastEventAt = liveEvent.Timestamp;
         return EventOutcome.Accepted;
     }
 

@@ -1,5 +1,12 @@
 # Cambios
 
+## Fases 5 y 6: reglas y tiempo real
+
+- El impulso se gasta en tramos con descanso, sin perder segundos.
+- Los avisos de salida atrasados ya no desconectan a quien volvió.
+- Avisos puntuales por SignalR, visibles en el simulador.
+- Clave obligatoria en producción para ver las carreras. La de administración pasa de `X-Admin-Key` a `Authorization: Bearer`.
+
 ## Fase 4: base de datos
 
 - Carreras, clasificaciones, espectadores y sucesos se guardan en SQL Server.

@@ -2,8 +2,17 @@
 
 ## Automáticas
 
-- `dotnet test`: 54 pruebas, 5 de ellas contra SQL Server real, de duración, clasificación, determinismo, regalos, rachas, duplicados, reconexión, aislamiento entre sesiones, validación, persistencia, administración, SignalR y ausencia del simulador en producción.
-- `npm test -- --watch=false`: 64 pruebas de HUD, conexión, etiquetas, trazado, interpolación, carriles, cámara, escena, coche, turbo, shaders, liberación de recursos y bucle.
+- `dotnet test`: 60 pruebas, 5 de ellas contra SQL Server real, de duración, clasificación, determinismo, regalos, rachas, duplicados, reconexión, aislamiento entre sesiones, validación, persistencia, claves de acceso, avisos, SignalR y ausencia del simulador en producción.
+- `npm test -- --watch=false`: 65 pruebas de HUD, conexión, etiquetas, trazado, interpolación, carriles, cámara, escena, coche, turbo, shaders, liberación de recursos y bucle.
+
+## Reglas y tiempo real (Fases 5 y 6)
+
+Recorrido en Chromium por WebSocket, con clave de pantalla configurada:
+
+- Una clave incorrecta muestra «Sin acceso: revisa la clave del enlace»; con la correcta se ve la carrera.
+- La clave no aparece en el registro del servidor.
+- El impulso de un regalo grande se interrumpe y se reanuda tras el descanso.
+- Los avisos llegan en orden al simulador.
 
 ## Persistencia (Fase 4)
 

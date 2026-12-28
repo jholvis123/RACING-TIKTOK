@@ -7,6 +7,8 @@ public sealed class RacePlayer
     private const double PacePeriodRange = 14;
     private readonly double pacePeriod;
     private readonly double pacePhase;
+    private double burstSeconds;
+    private double restSeconds;
 
     internal RacePlayer(Player player, int joinOrder, int raceNumber)
     {
@@ -28,7 +30,9 @@ public sealed class RacePlayer
     /// <summary>Metros por segundo.</summary>
     public double Speed { get; private set; }
 
+    /// <summary>Impulso pendiente de gastar.</summary>
     public double BoostSeconds { get; private set; }
+    public bool IsBoosting { get; private set; }
     public int Position { get; internal set; }
 
     internal void AddBoost(double seconds, RaceRules rules) =>
@@ -37,8 +41,8 @@ public sealed class RacePlayer
     internal void Drive(double raceSeconds, double dt, RaceRules rules, SpeedProfile track)
     {
         var pace = 1 + rules.PaceVariation * Math.Sin(2 * Math.PI * (raceSeconds / pacePeriod + pacePhase));
-        var factor = BoostSeconds > 0 ? rules.BoostFactor : 1;
-        BoostSeconds = Math.Max(0, BoostSeconds - dt);
+        IsBoosting = SpendBoost(dt, rules);
+        var factor = IsBoosting ? rules.BoostFactor : 1;
         var target = Math.Min(rules.CruiseSpeed * pace, track.LimitAt(Distance)) * factor;
         Move(Math.Min(target, rules.MaxSpeed), dt, rules);
     }
@@ -47,7 +51,33 @@ public sealed class RacePlayer
     internal void CoastToStop(double dt, RaceRules rules)
     {
         BoostSeconds = 0;
+        IsBoosting = false;
         Move(0, dt, rules);
+    }
+
+    private bool SpendBoost(double dt, RaceRules rules)
+    {
+        const double rounding = 1e-6;
+        if (restSeconds > rounding)
+        {
+            restSeconds -= dt;
+            return false;
+        }
+        if (BoostSeconds <= rounding)
+        {
+            BoostSeconds = 0;
+            // Una pausa breve recupera solo en proporción: si no, bastaría para saltarse el descanso.
+            burstSeconds = Math.Max(0, burstSeconds - dt * rules.BoostBurstSeconds / Math.Max(rules.BoostRestSeconds, dt));
+            return false;
+        }
+        BoostSeconds -= dt;
+        burstSeconds += dt;
+        if (burstSeconds >= rules.BoostBurstSeconds - rounding)
+        {
+            burstSeconds = 0;
+            restSeconds = rules.BoostRestSeconds;
+        }
+        return true;
     }
 
     private void Move(double target, double dt, RaceRules rules)

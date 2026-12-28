@@ -17,6 +17,7 @@ public sealed class SessionHost
     private readonly RaceJournal journal;
     private readonly TimeProvider clock;
     private readonly long startMs;
+    private readonly NoticeBoard notices = new();
     private LiveSession session;
     private double pendingSeconds;
 
@@ -50,8 +51,10 @@ public sealed class SessionHost
     {
         lock (gate)
         {
+            var hadCar = session.Race.Find(liveEvent.PlayerId) is not null;
             var outcome = session.Handle(liveEvent);
             RecordRace(session.Race);
+            NotifyPlayer(liveEvent, outcome, hadCar);
             if (outcome is EventOutcome.Accepted or EventOutcome.RaceFull)
             {
                 var raceId = recorded?.Race == session.Race ? session.Race.Id : (Guid?)null;
@@ -101,6 +104,15 @@ public sealed class SessionHost
         }
     }
 
+    /// <summary>Avisos desde la última consulta, en orden.</summary>
+    public IReadOnlyList<RaceNotice> TakeNotices()
+    {
+        lock (gate)
+        {
+            return notices.Take(session.Race);
+        }
+    }
+
     public bool IsCurrent(Guid raceId)
     {
         lock (gate)
@@ -140,6 +152,29 @@ public sealed class SessionHost
         }
     }
 
+    private void NotifyPlayer(LiveEvent liveEvent, EventOutcome outcome, bool hadCar)
+    {
+        var race = session.Race;
+        if (race.Find(liveEvent.PlayerId) is not { } racer)
+        {
+            return;
+        }
+        if (!hadCar)
+        {
+            notices.Add(new PlayerJoined(race.Id, racer.Player.Id.ToString(), racer.Player.Username));
+        }
+        if (outcome == EventOutcome.Accepted && liveEvent.Gift is { } gift && race.AcceptsRacers)
+        {
+            notices.Add(new PlayerBoosted(
+                race.Id,
+                racer.Player.Id.ToString(),
+                racer.Player.Username,
+                gift.Name,
+                gift.Count,
+                Math.Round(racer.BoostSeconds, 2)));
+        }
+    }
+
     /// <summary>Anota los cambios de estado. Una carrera sin participantes no se guarda.</summary>
     private void RecordRace(Race race)
     {
@@ -162,6 +197,14 @@ public sealed class SessionHost
             finishedAt = now;
         }
         recorded = (race, race.Status);
+        if (race.Status == RaceStatus.Running)
+        {
+            notices.Add(new RaceStarted(race.Id, race.Name, rules.RaceSeconds, race.Ranking.Count));
+        }
+        else if (race.Result is { } result)
+        {
+            notices.Add(new RaceFinished(race.Id, race.Name, LeaderboardEntry.From(result)));
+        }
         journal.Write(new RaceChanged(Id, now, race.Id, race.Number, race.Name, race.Status, race.Result));
     }
 }
