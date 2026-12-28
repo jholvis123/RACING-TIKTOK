@@ -10,7 +10,7 @@ import {
   Vector3,
 } from 'three';
 
-import { VEHICLE } from '../config/scene-config';
+import { DRAW_ORDER, VEHICLE } from '../config/scene-config';
 import { createFlames } from '../effects/flames';
 import { createGroundGlow } from '../effects/ground-glow';
 import { ThemeUniforms } from '../theme/theme-uniforms';
@@ -71,6 +71,7 @@ export class VehicleFleet {
     this.flames.instanceMatrix = this.glow.instanceMatrix; // Ambos usan la base del coche.
     this.bodies.name = 'vehicle-bodies';
     this.far.name = 'vehicle-far';
+    [this.bodies, this.wheels, this.far].forEach((mesh) => (mesh.renderOrder = DRAW_ORDER.cars));
     this.glow.renderOrder = 2;
     this.flames.renderOrder = 6;
     this.bodies.castShadow = this.wheels.castShadow = true;

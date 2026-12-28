@@ -33,6 +33,7 @@ export class Broadcast {
   /** `?ensayo=si`: medidas para preparar el LIVE. */
   protected readonly rehearsing =
     new URLSearchParams(globalThis.location.search).get('ensayo') === 'si';
+  protected readonly output = () => this.renderer?.output ?? null;
   protected readonly message = computed(() => this.problem() ?? this.statusMessage());
 
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');

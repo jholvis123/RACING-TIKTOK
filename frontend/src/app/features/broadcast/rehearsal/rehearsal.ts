@@ -1,11 +1,13 @@
 import { Component, DestroyRef, inject, input, signal } from '@angular/core';
 
+import { RenderOutput } from '../../../game/engine/race-renderer';
+
 const SAMPLE_MS = 1000;
 
 interface Sample {
   readonly fps: number;
   readonly lowest: number;
-  readonly resolution: string;
+  readonly output: RenderOutput | null;
 }
 
 /**
@@ -18,7 +20,7 @@ interface Sample {
   styleUrl: './rehearsal.css',
 })
 export class Rehearsal {
-  readonly canvas = input.required<HTMLCanvasElement>();
+  readonly output = input.required<() => RenderOutput | null>();
   protected readonly sample = signal<Sample | null>(null);
 
   constructor() {
@@ -36,8 +38,7 @@ export class Rehearsal {
       // El primer segundo incluye la carga de la escena.
       if (samples++ > 0) {
         lowest = Math.min(lowest, fps);
-        const { width, height } = this.canvas();
-        this.sample.set({ fps, lowest, resolution: `${width}×${height}` });
+        this.sample.set({ fps, lowest, output: this.output()() });
       }
       frames = 0;
       since = now;

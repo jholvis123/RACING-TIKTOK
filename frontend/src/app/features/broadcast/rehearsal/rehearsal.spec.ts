@@ -9,8 +9,8 @@ describe('Rehearsal', () => {
 
   it('mide los fotogramas por segundo y la resolución, y no deja temporizadores', async () => {
     const fixture = TestBed.createComponent(Rehearsal);
-    const canvas = Object.assign(document.createElement('canvas'), { width: 1080, height: 1920 });
-    fixture.componentRef.setInput('canvas', canvas);
+    const output = { width: 810, height: 1440, effects: false };
+    fixture.componentRef.setInput('output', () => output);
     const text = () => (fixture.nativeElement as HTMLElement).querySelector('.stats')?.textContent;
     fixture.detectChanges();
     vi.advanceTimersByTime(1000);
@@ -19,7 +19,7 @@ describe('Rehearsal', () => {
     vi.advanceTimersByTime(2000);
     fixture.detectChanges();
     expect(text()).toMatch(/6[0-3] FPS/);
-    expect(text()).toContain('1080×1920');
+    expect(text()).toContain('810×1440 · sin efectos');
     fixture.destroy();
     expect(vi.getTimerCount()).toBe(0);
   });

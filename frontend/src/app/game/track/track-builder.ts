@@ -11,7 +11,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { TRACK } from '../config/scene-config';
+import { DRAW_ORDER, TRACK } from '../config/scene-config';
 import { createNeonMaterial } from '../rendering/neon-material';
 import { patchShader } from '../rendering/shader-patch';
 import { ThemeUniforms } from '../theme/theme-uniforms';
@@ -168,6 +168,7 @@ function buildGround(uniforms: ThemeUniforms): Mesh {
   const geometry = new CircleGeometry(1500, 40).rotateX(-Math.PI / 2).translate(0, GROUND_LEVEL, 0);
   const ground = new Mesh(geometry, createGrassMaterial(uniforms));
   ground.receiveShadow = true;
+  ground.renderOrder = DRAW_ORDER.ground;
   return ground;
 }
 

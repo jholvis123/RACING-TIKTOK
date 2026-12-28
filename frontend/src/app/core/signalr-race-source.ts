@@ -15,6 +15,9 @@ import { SESSION_ID } from './session-id';
 /** Espera creciente entre intentos, sin límite de intentos: un LIVE puede durar horas. */
 const RETRY_DELAYS_MS = [500, 1000, 2000, 5000];
 
+/** El estado llega 10 veces por segundo: unos segundos sin nada ya son un corte, no una espera. */
+const SILENCE_LIMIT_MS = 5000;
+
 const retryDelay = (attempt: number) =>
   RETRY_DELAYS_MS[Math.min(attempt, RETRY_DELAYS_MS.length - 1)];
 
@@ -31,6 +34,7 @@ export const HUB_CONNECTION_FACTORY = new InjectionToken<() => HubConnection>(
             nextRetryDelayInMilliseconds: ({ previousRetryCount }) =>
               retryDelay(previousRetryCount),
           })
+          .withServerTimeout(SILENCE_LIMIT_MS)
           .configureLogging(LogLevel.Warning)
           .build();
     },

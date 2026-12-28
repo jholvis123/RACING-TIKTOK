@@ -1,5 +1,6 @@
 import { BackSide, Mesh, ShaderMaterial, SphereGeometry } from 'three';
 
+import { DRAW_ORDER } from '../config/scene-config';
 import { NOISE_GLSL } from '../rendering/shader-patch';
 import { ThemeUniforms } from '../theme/theme-uniforms';
 
@@ -61,7 +62,7 @@ export function createSky(uniforms: ThemeUniforms, { studio = false } = {}): Mes
   });
   const sky = new Mesh(new SphereGeometry(1600, 32, 20), material);
   sky.name = 'sky';
-  sky.renderOrder = -10;
+  sky.renderOrder = DRAW_ORDER.sky;
   sky.frustumCulled = false;
   return sky;
 }
