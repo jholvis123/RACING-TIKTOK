@@ -2,7 +2,7 @@
 
 ## Automáticas
 
-- `dotnet test`: 71 pruebas, 6 de ellas contra SQL Server real, de duración, clasificación, determinismo, regalos, rachas, duplicados, reconexión, aislamiento entre sesiones, validación, persistencia, claves de acceso, sucesos del Bridge, avisos, SignalR, límites de uso, borrado de datos antiguos y ausencia del simulador en producción.
+- `dotnet test`: 72 pruebas, 6 de ellas contra SQL Server real, de duración, clasificación, determinismo, regalos, rachas, duplicados, reconexión, aislamiento entre sesiones, validación, persistencia, claves de acceso, sucesos del Bridge, avisos, SignalR, límites de uso, borrado de datos antiguos y ausencia del simulador en producción.
 - `npm test -- --watch=false`: 72 pruebas de HUD, conexión, etiquetas, trazado, interpolación, carriles, cámara, escena, coche, turbo, shaders, liberación de recursos y bucle.
 
 - `pytest`, en `bridge/`: 31 pruebas de interpretación de mensajes, reconexión, duplicados, cola, configuración y errores. Los mensajes se construyen con las clases de TikTokLive y pasan por su bucle de lectura real.

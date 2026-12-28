@@ -21,7 +21,7 @@ public sealed class RacingOptions
     public string? BridgeKey { get; init; }
 
     /// <summary>Días sin aparecer tras los que se borran los datos de un espectador. Cero los conserva siempre.</summary>
-    public int RetentionDays { get; init; } = 90;
+    public int RetentionDays { get; init; } = 3;
 
     public RaceRules Rules { get; init; } = new();
 

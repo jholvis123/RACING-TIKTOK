@@ -12,7 +12,7 @@ public sealed partial class JournalWriterService(
 {
     private const int MaxBatch = 500;
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(5);
-    private static readonly TimeSpan PurgeInterval = TimeSpan.FromDays(1);
+    private static readonly TimeSpan PurgeInterval = TimeSpan.FromHours(1);
 
     private readonly CancellationTokenSource abort = new();
     private DateTimeOffset nextPurge;
@@ -40,7 +40,8 @@ public sealed partial class JournalWriterService(
         var batch = new List<JournalEntry>(MaxBatch);
         try
         {
-            while (await journal.Reader.WaitToReadAsync(abort.Token))
+            await PurgeIfDueAsync();
+            while (await WaitForEntriesAsync())
             {
                 while (batch.Count < MaxBatch && journal.Reader.TryRead(out var entry))
                 {
@@ -58,6 +59,25 @@ public sealed partial class JournalWriterService(
         catch (OperationCanceledException) when (abort.IsCancellationRequested)
         {
             LogUnsaved(batch.Count + journal.Reader.Count);
+        }
+    }
+
+    /// <summary>Mientras no hay nada que guardar, sigue borrando lo que vence.</summary>
+    /// <returns><c>false</c> cuando el diario se cierra y queda vacío.</returns>
+    private async Task<bool> WaitForEntriesAsync()
+    {
+        while (true)
+        {
+            using var idle = new CancellationTokenSource(PurgeInterval, clock);
+            using var wait = CancellationTokenSource.CreateLinkedTokenSource(abort.Token, idle.Token);
+            try
+            {
+                return await journal.Reader.WaitToReadAsync(wait.Token);
+            }
+            catch (OperationCanceledException) when (!abort.IsCancellationRequested)
+            {
+                await PurgeIfDueAsync();
+            }
         }
     }
 
@@ -108,7 +128,7 @@ public sealed partial class JournalWriterService(
     [LoggerMessage(LogLevel.Information, "Borrados los datos de {Players} espectadores y {Events} sucesos con más de {Days} días")]
     private partial void LogPurged(int players, int events, int days);
 
-    [LoggerMessage(LogLevel.Error, "No se pudieron borrar los datos antiguos; se reintentará mañana")]
+    [LoggerMessage(LogLevel.Error, "No se pudieron borrar los datos antiguos; se reintentará en una hora")]
     private partial void LogPurgeFailed(Exception error);
 
     [LoggerMessage(LogLevel.Error, "No se pudo guardar; se reintentará. Anotaciones pendientes: {Pending}")]

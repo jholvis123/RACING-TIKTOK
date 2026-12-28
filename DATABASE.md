@@ -22,9 +22,9 @@ SQL Server con Entity Framework Core 10. El esquema se define en `backend/src/Ra
 
 Se guardan su identificador y nombre públicos de TikTok, y sus entradas, seguimientos, comentarios (sin el texto) y regalos.
 
-Una vez al día se borran los sucesos con más de 90 días y los datos de quien no aparece desde entonces. Las carreras y sus puestos se conservan; en lugar del nombre queda «Espectador». Si esa persona vuelve, cuenta como nueva.
+Al arrancar y cada hora se borran los sucesos con más de 3 días y los datos de quien no aparece desde entonces. Las carreras y sus puestos se conservan; en lugar del nombre queda «Espectador». Si esa persona vuelve, cuenta como nueva.
 
-El plazo se cambia con `Racing:RetentionDays`; con 0 no se borra nada. La limpieza va unida al guardado: sin actividad no se ejecuta hasta el siguiente LIVE.
+El plazo se cambia con `Racing:RetentionDays`; con 0 no se borra nada. Con el servidor apagado no hay limpieza: lo vencido se borra al volver a arrancarlo.
 
 ## Cómo se guarda
 

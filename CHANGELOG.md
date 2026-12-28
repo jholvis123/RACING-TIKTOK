@@ -4,7 +4,7 @@
 
 - Límites de peticiones, conexiones y tamaño.
 - Cabeceras de seguridad y política de contenido en la pantalla.
-- Los datos de espectadores se borran a los 90 días sin actividad. El plazo es configurable.
+- Los datos de espectadores se borran a los 3 días sin actividad. El plazo es configurable.
 - Guía de despliegue en un servidor propio.
 
 ## Fase 9: optimización y carga

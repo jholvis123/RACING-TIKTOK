@@ -56,7 +56,7 @@ Son variables de entorno del servicio. No las guardes en el repositorio.
 | `ASPNETCORE_FORWARDEDHEADERS_ENABLED` | `true`, para que los límites distingan a cada visitante detrás del proxy |
 | `ConnectionStrings__Racing` | Conexión del usuario `racing` |
 | `Racing__ScreenKey`, `Racing__BridgeKey`, `Racing__AdminKey` | Tres claves distintas de 32 caracteres o más |
-| `Racing__RetentionDays` | Opcional: días que se conservan los datos de espectadores (predeterminado: 90; 0, siempre) |
+| `Racing__RetentionDays` | Opcional: días que se conservan los datos de espectadores (predeterminado: 3; 0, siempre) |
 
 Con `FORWARDEDHEADERS` activado, el servidor confía en quien le habla. Actívalo solo si escucha en `127.0.0.1` y tiene un proxy delante.
 
