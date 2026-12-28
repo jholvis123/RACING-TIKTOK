@@ -6,6 +6,8 @@ import { Trail } from './trail';
 import { TurboAssets } from './turbo-assets';
 
 const FLASH_SECONDS = 0.55;
+/** La onda no debe invadir los carriles vecinos. */
+const MAX_RING_GROWTH = 1;
 
 /** Llamas, resplandor bajo el coche, onda de activación y estela de un vehículo. */
 export class TurboEffect {
@@ -63,6 +65,11 @@ export class TurboEffect {
     this.trail.update(rear, right, this.currentLevel);
   }
 
+  /** La estela vive fuera del coche, así que hay que ocultarla aparte. */
+  setTrailVisible(visible: boolean): void {
+    this.trail.mesh.visible &&= visible;
+  }
+
   dispose(): void {
     this.trail.dispose();
     this.glow.dispose();
@@ -78,7 +85,7 @@ export class TurboEffect {
     });
     this.glow.opacity = this.currentLevel;
     const progress = 1 - this.flash / FLASH_SECONDS;
-    this.ring.scale.setScalar(0.4 + progress * 2.6);
+    this.ring.scale.setScalar(0.4 + progress * MAX_RING_GROWTH);
     this.ringMaterial.opacity = (1 - progress) * 0.85;
   }
 }

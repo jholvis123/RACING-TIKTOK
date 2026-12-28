@@ -1,0 +1,24 @@
+@let race = snapshot();
+<app-race-header
+  class="header"
+  [raceName]="race.raceName"
+  [status]="race.status"
+  [remainingSeconds]="race.remainingSeconds"
+  [playerCount]="race.racers.length"
+/>
+@if (race.status === 'FINISHED') {
+  @if (race.racers.length > 0) {
+    <app-podium class="podium" [racers]="race.racers" />
+  }
+} @else {
+  <app-leaderboard class="leaderboard" [racers]="race.racers" />
+  <app-event-feed class="feed" [events]="race.recentEvents" />
+}
+@if (race.status === 'COUNTDOWN') {
+  <app-countdown class="countdown" [remainingSeconds]="race.remainingSeconds" />
+}
+<app-gift-banner
+  class="gift"
+  [events]="race.recentEvents"
+  [class.hidden]="race.status !== 'RUNNING'"
+/>

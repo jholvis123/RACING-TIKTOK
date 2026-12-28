@@ -1,0 +1,24 @@
+<ul class="items" aria-label="Últimos eventos">
+  @for (item of items(); track item.id) {
+    <li class="item">
+      @switch (item.type) {
+        @case ('GIFT') {
+          <svg lucideGift class="icon gift" aria-hidden="true"></svg>
+        }
+        @case ('FOLLOW') {
+          <svg lucideHeart class="icon follow" aria-hidden="true"></svg>
+        }
+        @case ('COMMENT') {
+          <svg lucideMessageCircle class="icon" aria-hidden="true"></svg>
+        }
+        @default {
+          <svg lucideUserPlus class="icon" aria-hidden="true"></svg>
+        }
+      }
+      <div class="text">
+        <span class="username">{{ item.username }}</span>
+        <span class="action">{{ item.text }}</span>
+      </div>
+    </li>
+  }
+</ul>

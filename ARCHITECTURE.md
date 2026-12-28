@@ -17,6 +17,7 @@ RaceStateSource ── RaceSnapshot (10/s) ──> SnapshotInterpolator ──> 
 | `core/` | Contrato de estado y su origen |
 | `dev/` | Carrera de demostración; no entra en producción |
 | `features/broadcast/` | Pantalla que se transmite |
+| `features/broadcast/hud/` | Encabezado, clasificación, eventos, regalos, cuenta atrás y podio |
 | `game/track/` | Trazado, pista y entorno |
 | `game/vehicles/` | Modelo del coche y vista de cada jugador |
 | `game/effects/` | Turbo: llamas, estela y chispas |
@@ -34,6 +35,12 @@ RaceStateSource ── RaceSnapshot (10/s) ──> SnapshotInterpolator ──> 
 - **Coche reemplazable.** Un modelo GLB se incorpora con otra implementación de `VehicleModelFactory`.
 - **Recursos compartidos.** Los coches comparten geometrías y materiales; solo son propios la pintura, la etiqueta y el turbo. A más de 75 m usan un modelo de 2 mallas.
 - **`dev/` se sustituye al compilar** mediante `fileReplacements` en `angular.json`. `DevRace` es provisional y no es el motor del juego, que vivirá en .NET.
+- **HUD en unidades `cqw`.** Escala con el ancho del escenario y conserva el diseño en cualquier resolución 9:16.
+- **Zonas libres.** El HUD deja libres la parte superior y la inferior, donde TikTok superpone el perfil y el chat. Las medidas son aproximadas y se ajustan en `race-hud.css`; falta contrastarlas con un LIVE real.
+- **Etiquetas selectivas.** Solo se muestran las que caben enteras y no pisan otro coche ni otra etiqueta. Tienen prioridad los coches cercanos.
+- **Los comentarios no se muestran.** Solo se indica quién comenta, porque el texto no está moderado.
+- **Iconos:** `@lucide/angular` (licencia ISC); solo se incluyen los utilizados.
+- **Administración aparte.** La pantalla de transmisión no contiene controles. El panel tendrá su propia ruta y autenticación cuando exista el backend.
 
 ## Reglas supuestas, pendientes de confirmar
 

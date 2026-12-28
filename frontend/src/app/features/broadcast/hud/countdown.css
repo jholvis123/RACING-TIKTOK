@@ -1,0 +1,52 @@
+:host {
+  display: grid;
+  justify-items: center;
+}
+
+.number {
+  font-size: 32cqw;
+  font-style: italic;
+  font-weight: 900;
+  line-height: 1;
+  text-shadow: 0 1cqw 5cqw rgb(0 0 0 / 60%);
+  animation: beat 900ms ease-out both;
+}
+
+/* Dos animaciones iguales: cambiar de nombre la reinicia en cada número. */
+.alternate {
+  animation-name: beat-alternate;
+}
+
+@keyframes beat {
+  from {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+
+  25% {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 0.75;
+    transform: scale(0.94);
+  }
+}
+
+@keyframes beat-alternate {
+  from {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+
+  25% {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 0.75;
+    transform: scale(0.94);
+  }
+}

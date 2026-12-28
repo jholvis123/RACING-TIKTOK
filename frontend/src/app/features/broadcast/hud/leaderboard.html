@@ -1,0 +1,18 @@
+<ol class="rows" aria-label="Clasificación" [style.--rows]="rows().length">
+  @for (row of rows(); track row.id) {
+    <li
+      class="row"
+      [class.leader]="row.position === 1"
+      [class.boosting]="row.boosting"
+      [style.--index]="row.position - 1"
+    >
+      <span class="position">{{ row.position }}</span>
+      <span class="color" [style.background]="row.color"></span>
+      <span class="username">{{ row.username }}</span>
+      @if (row.boosting) {
+        <svg lucideZap class="boost" aria-label="Turbo"></svg>
+      }
+      <span class="speed">{{ row.speed }}<small> km/h</small></span>
+    </li>
+  }
+</ol>

@@ -1,4 +1,4 @@
-import { RaceSnapshot, RaceStatus, RacerState } from '../core/race-snapshot';
+import { LiveEvent, RaceSnapshot, RaceStatus, RacerState } from '../core/race-snapshot';
 import { modulo, seededRandom } from '../game/engine/math';
 import { TrackPath } from '../game/track/track-path';
 
@@ -12,6 +12,8 @@ const BRAKING = 24;
 const GRIP = 30;
 const BRAKE_LOOKAHEAD = 60;
 const LATE_JOIN_SECONDS = 15;
+const MAX_EVENTS = 8;
+const GIFTS = ['Rosa', 'Corazón', 'Corona'];
 const COLORS = [
   '#ff2d55',
   '#0a84ff',
@@ -48,6 +50,8 @@ export class DevRace {
   private phaseTime = 0;
   private pending = 0;
   private racers: DevRacer[] = [];
+  private events: LiveEvent[] = [];
+  private eventCount = 0;
 
   constructor(
     private readonly track: TrackPath,
@@ -72,10 +76,12 @@ export class DevRace {
     const ranked = [...this.racers].sort((a, b) => b.distance - a.distance);
     return {
       raceId: `dev-${this.raceNumber}`,
+      raceName: `Gran Premio ${this.raceNumber}`,
       status: this.phase,
       serverTimeMs: this.clock * 1000,
       remainingSeconds: Math.max(0, this.phaseDuration() - this.phaseTime),
       racers: ranked.map((racer, index) => this.toState(racer, index + 1)),
+      recentEvents: [...this.events],
     };
   }
 
@@ -135,6 +141,14 @@ export class DevRace {
     if (racer.nextBoostIn <= 0) {
       racer.boostLeft = 4;
       racer.nextBoostIn = 12 + this.random() * 22;
+      const gift = {
+        name: GIFTS[Math.floor(this.random() * GIFTS.length)],
+        count: 1 + Math.floor(this.random() * 5),
+      };
+      this.addEvent({ type: 'GIFT', username: racer.username, gift });
+      if (this.random() < 0.3) {
+        this.addEvent({ type: 'FOLLOW', username: racer.username });
+      }
     }
   }
 
@@ -175,6 +189,11 @@ export class DevRace {
     }
   }
 
+  private addEvent(event: Omit<LiveEvent, 'id'>): void {
+    this.events.push({ id: `dev-event-${++this.eventCount}`, ...event });
+    this.events = this.events.slice(-MAX_EVENTS);
+  }
+
   private addRacer(): void {
     const n = this.racers.length + 1;
     this.racers.push({
@@ -188,5 +207,6 @@ export class DevRace {
       nextBoostIn: 4 + this.random() * 20,
       finishTime: null,
     });
+    this.addEvent({ type: 'JOIN', username: this.racers[n - 1].username });
   }
 }

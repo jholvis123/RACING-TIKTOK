@@ -84,6 +84,19 @@ export class RacerView {
     this.model.update({ speed: motion.speed, steering, boostLevel: this.turbo.level }, dt);
   }
 
+  setVisible(visible: boolean): void {
+    this.root.visible = visible;
+    this.turbo.setTrailVisible(visible);
+  }
+
+  get labelObject(): Object3D {
+    return this.label.sprite;
+  }
+
+  placeLabel(cameraDistance: number): void {
+    this.label.place(cameraDistance);
+  }
+
   showLabel(visible: boolean): void {
     this.label.sprite.visible = visible;
   }

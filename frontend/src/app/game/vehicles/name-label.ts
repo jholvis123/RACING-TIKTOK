@@ -1,10 +1,15 @@
 import { Sprite, SpriteMaterial } from 'three';
 
+import { VEHICLE } from '../config/scene-config';
 import { createCanvasTexture } from '../engine/canvas-texture';
 
 const MAX_CHARACTERS = 16;
 const WIDTH = 320;
 const HEIGHT = 72;
+/** Tamaño en metros. */
+export const LABEL_WIDTH = 2.3;
+export const LABEL_HEIGHT = (LABEL_WIDTH * HEIGHT) / WIDTH;
+export const ROOF_CLEARANCE = 1.6;
 
 /** Etiqueta con el nombre del jugador, siempre orientada a la cámara. */
 export class NameLabel {
@@ -29,8 +34,14 @@ export class NameLabel {
     this.sprite = new Sprite(
       new SpriteMaterial({ map: texture, depthWrite: false, fog: false, toneMapped: false }),
     );
-    this.sprite.scale.set(2.3, (2.3 * HEIGHT) / WIDTH, 1);
-    this.sprite.position.y = 1.85;
+    this.place(0);
+  }
+
+  /** Mantiene un tamaño legible en pantalla y deja la base sobre el techo del coche. */
+  place(cameraDistance: number): void {
+    const growth = Math.max(1, cameraDistance / VEHICLE.labelConstantSizeFrom);
+    this.sprite.scale.set(LABEL_WIDTH * growth, LABEL_HEIGHT * growth, 1);
+    this.sprite.position.y = ROOF_CLEARANCE + (LABEL_HEIGHT * growth) / 2;
   }
 
   dispose(): void {

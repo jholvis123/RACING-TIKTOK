@@ -1,0 +1,63 @@
+.items {
+  display: grid;
+  gap: 1cqw;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 1.5cqw;
+  min-width: 0;
+  padding: 1.1cqw 1.8cqw;
+  border-radius: 1.6cqw;
+  background: var(--hud-panel);
+  animation: enter 250ms ease-out;
+}
+
+.icon {
+  flex: none;
+  width: 3.8cqw;
+  height: 3.8cqw;
+  color: var(--hud-accent);
+}
+
+.gift {
+  color: #ffd60a;
+}
+
+.follow {
+  color: #ff5c84;
+}
+
+.text {
+  display: grid;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.username,
+.action {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.username {
+  font-size: 3cqw;
+  font-weight: 700;
+}
+
+.action {
+  color: var(--hud-muted);
+  font-size: 2.6cqw;
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateX(4cqw);
+  }
+}

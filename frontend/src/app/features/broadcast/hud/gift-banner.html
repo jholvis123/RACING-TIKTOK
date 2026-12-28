@@ -1,0 +1,10 @@
+@if (current(); as event) {
+  <div class="banner" role="status">
+    <svg lucideGift class="icon" aria-hidden="true"></svg>
+    <div class="text">
+      <span class="username">{{ event.username }}</span>
+      <span class="gift">{{ event.gift?.name }} x{{ event.gift?.count }}</span>
+    </div>
+    <svg lucideZap class="icon boost" aria-hidden="true"></svg>
+  </div>
+}
