@@ -56,13 +56,17 @@
   order: 1;
 }
 
+/* Hasta dos líneas: aquí debe leerse quién ganó. */
 .username {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
   font-size: 3.6cqw;
   font-weight: 800;
+  line-height: 1.2;
   text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .color {
