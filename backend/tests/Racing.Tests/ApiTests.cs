@@ -252,6 +252,21 @@ public class ApiTests
         Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
     }
 
+    [Fact]
+    public async Task El_Bridge_comunica_los_espectadores_y_nadie_mas_puede()
+    {
+        await using var server = Server();
+        using var client = server.CreateClient();
+        const string audience = "/api/sessions/principal/audience";
+        var body = new { viewers = 153 };
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync(audience, body)).StatusCode);
+        client.DefaultRequestHeaders.Authorization = new("Bearer", BridgeKey);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PutAsJsonAsync(audience, body)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(audience, new { viewers = -1 })).StatusCode);
+        var host = server.Services.GetRequiredService<SessionRegistry>().Find("principal")!;
+        Assert.Equal(153, host.Snapshot().Viewers);
+    }
+
     private static async Task<JsonElement> Send(HttpClient client, object[] batch)
     {
         var response = await client.PostAsJsonAsync(Events, batch);

@@ -23,6 +23,9 @@ public sealed class Player(PlayerId id, string username, string color)
     /// <summary>Tiempo de juego de su última actividad.</summary>
     internal double LastSeenSeconds { get; set; }
 
+    /// <summary>Tiempo de juego en el que llegó o volvió.</summary>
+    internal double ArrivedSeconds { get; set; }
+
     /// <summary>Impulso recibido sin carrera en la que gastarlo; se aplica en la siguiente.</summary>
     internal double SavedBoostSeconds { get; set; }
 

@@ -1,5 +1,12 @@
 # Cambios
 
+## Público del LIVE
+
+- La pantalla muestra cuántos espectadores hay en el LIVE, además de los coches.
+- Los espectadores destacados reciben su coche aunque no hagan nada.
+- Si hay más coches que espectadores, se retiran al instante los de quienes llevan más tiempo callados. Al volver, recuperan su coche.
+- Sin ese dato, quien se va deja de salir a los 5 minutos en lugar de 15.
+
 ## Velocidad por likes
 
 - Los coches avanzan a 10 km/h y cada like los acelera. Al dejar de tocar, frenan poco a poco.

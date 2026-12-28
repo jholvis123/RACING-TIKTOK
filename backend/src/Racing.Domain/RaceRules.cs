@@ -23,6 +23,12 @@ public sealed record RaceRules
     /// </summary>
     public double InactiveSeconds { get; init; } = 900;
 
+    /// <summary>
+    /// Segundos que tarda TikTok en contar a quien acaba de llegar. Hasta entonces su coche no se
+    /// compara con el número de espectadores: haría retirar el de otra persona.
+    /// </summary>
+    public double ArrivalGraceSeconds { get; init; } = 5;
+
     /// <summary>Velocidad en m/s de quien no participa: 10 km/h.</summary>
     public double BaseSpeed { get; init; } = 2.8;
 
@@ -119,7 +125,7 @@ public sealed record RaceRules
     {
         Require(CountdownSeconds >= 0 && RaceSeconds > 0 && ResultsSeconds >= 0, "las duraciones");
         Require(MaxRacers > 0 && MaxViewers >= MaxRacers, "MaxRacers y MaxViewers");
-        Require(InactiveSeconds > 0, "InactiveSeconds");
+        Require(InactiveSeconds > 0 && ArrivalGraceSeconds >= 0, "InactiveSeconds y ArrivalGraceSeconds");
         Require(BaseSpeed > 0 && BaseSpeed <= CruiseSpeed, "BaseSpeed");
         Require(SpeedPerLike >= 0 && MomentumHalfLife > 0, "la velocidad por likes");
         Require(CruiseSpeed > 0 && MaxSpeed >= CruiseSpeed, "CruiseSpeed y MaxSpeed");

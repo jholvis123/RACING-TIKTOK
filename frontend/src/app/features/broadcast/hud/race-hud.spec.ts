@@ -70,6 +70,13 @@ describe('RaceHud', () => {
     ]);
   });
 
+  it('separa los espectadores del LIVE de los coches cuando TikTok da el dato', async () => {
+    await show({ racers: [racerState()] });
+    expect(all('app-race-header .audience')).toHaveLength(0);
+    await show({ racers: [racerState()], viewers: 153 });
+    expect(all('app-race-header dd').map((e) => e.textContent)).toEqual(['153', '1']);
+  });
+
   it('muestra los likes hacia la meta y lo celebra al alcanzarla', async () => {
     await show({ interaction: interaction({ likes: 125 }) });
     expect(all('app-crowd-meter')[0].textContent).toContain('125/500');

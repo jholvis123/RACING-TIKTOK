@@ -13,6 +13,7 @@ Dirección en desarrollo: `http://localhost:5080`. Las enumeraciones viajan en m
 | `POST /api/races/{id}/start` | Todos | Inicia la carrera actual. Requiere clave |
 | `POST /api/races/{id}/finish` | Todos | Finaliza la carrera actual. Requiere clave |
 | `POST /api/sessions/{sesión}/events` | Todos | Recibe sucesos del Bridge. Requiere su clave |
+| `PUT /api/sessions/{sesión}/audience` | Todos | Recibe del Bridge cuántos espectadores hay: `{ "viewers": 153 }`. Requiere su clave |
 | `/hubs/racing` | Todos | Estado de la carrera, ver [SignalR](SIGNALR_EVENTS.md) |
 | `GET /api/dev/simulator` | Desarrollo | Sesiones y regalos de ejemplo |
 | `POST /api/dev/sessions/{sesión}/actions` | Desarrollo | Ejecuta una acción del simulador |

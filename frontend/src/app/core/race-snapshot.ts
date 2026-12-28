@@ -86,4 +86,6 @@ export interface RaceSnapshot {
   /** Últimos sucesos, del más antiguo al más reciente. */
   readonly recentEvents: readonly LiveEvent[];
   readonly interaction: Interaction;
+  /** Espectadores del LIVE según TikTok; `null` si no hay un dato reciente. */
+  readonly viewers: number | null;
 }

@@ -5,6 +5,7 @@
   [status]="race.status"
   [remainingSeconds]="race.remainingSeconds"
   [playerCount]="race.racers.length"
+  [viewers]="race.viewers"
 />
 <app-crowd-meter class="crowd" [interaction]="race.interaction" />
 @if (race.status === 'FINISHED') {

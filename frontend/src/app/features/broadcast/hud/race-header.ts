@@ -1,5 +1,5 @@
 import { Component, computed, input } from '@angular/core';
-import { LucideFlag, LucideTimer, LucideUsers } from '@lucide/angular';
+import { LucideCar, LucideEye, LucideFlag, LucideTimer, LucideUsers } from '@lucide/angular';
 
 import { RaceStatus } from '../../../core/race-snapshot';
 import { formatClock } from './format';
@@ -15,7 +15,7 @@ const STATUS_LABELS: Record<RaceStatus, string> = {
 
 @Component({
   selector: 'app-race-header',
-  imports: [LucideFlag, LucideTimer, LucideUsers],
+  imports: [LucideCar, LucideEye, LucideFlag, LucideTimer, LucideUsers],
   templateUrl: './race-header.html',
   styleUrl: './race-header.css',
 })
@@ -24,6 +24,7 @@ export class RaceHeader {
   readonly status = input.required<RaceStatus>();
   readonly remainingSeconds = input.required<number>();
   readonly playerCount = input.required<number>();
+  readonly viewers = input<number | null>(null);
 
   protected readonly statusLabel = computed(() => STATUS_LABELS[this.status()]);
   protected readonly clock = computed(() => formatClock(this.remainingSeconds()));

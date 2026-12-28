@@ -30,8 +30,13 @@ def show(event: LiveEvent) -> None:
     log.info("%s %s%s", event.type, event.username, detail)
 
 
+def show_viewers(viewers: int) -> None:
+    log.info("Espectadores en el LIVE: %d", viewers)
+
+
 async def run_test(config: Config) -> None:
-    await Supervisor(TikTokSource(config.tiktok_user, config.sign_api_key), show).run()
+    source = TikTokSource(config.tiktok_user, config.sign_api_key, show_viewers)
+    await Supervisor(source, show).run()
 
 
 async def run(config: Config) -> None:
@@ -40,7 +45,7 @@ async def run(config: Config) -> None:
         base_url=config.backend_url, headers=headers, timeout=10
     ) as client:
         sender = EventSender(client, quote(config.session_id, safe=""))
-        source = TikTokSource(config.tiktok_user, config.sign_api_key)
+        source = TikTokSource(config.tiktok_user, config.sign_api_key, sender.set_viewers)
         try:
             async with asyncio.TaskGroup() as tasks:
                 tasks.create_task(sender.run())

@@ -39,9 +39,10 @@ El Bridge no usa cookies de sesión, no resuelve verificaciones y no emplea prox
 | Comentario | `COMMENT` | El texto se descarta |
 | Likes | `LIKE` | Solo los de cada aviso. TikTok los agrupa y puede no avisar de todos |
 | Regalo | `GIFT` | En una racha, con el total acumulado |
-| Salida | — | No existe. Quien pasa 15 minutos sin actividad no sale en la siguiente carrera; al volver a interactuar recupera su coche |
+| Aviso de público | `JOIN` y número de espectadores | Nombra a los más destacados, no a todos |
+| Salida | — | No existe. Los coches que sobran se retiran según el número de espectadores. Quien pasa 5 minutos sin actividad no sale en la siguiente carrera; al volver a interactuar recupera su coche |
 
-Quien ya estaba en el LIVE antes de arrancar el Bridge recibe su coche con su primera interacción.
+Quien ya estaba en el LIVE antes de arrancar el Bridge recibe su coche con su primera interacción, o antes si TikTok lo incluye entre los destacados. **TikTok no da la lista completa de quien está mirando**, así que habrá menos coches que espectadores.
 
 ## Cortes y duplicados
 

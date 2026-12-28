@@ -125,8 +125,8 @@ Se configuran en la sección `Racing:Rules` de `appsettings.json`.
 - Un regalo cuenta aunque su aviso llegue tarde. Una salida atrasada no desconecta a quien ya volvió.
 - La velocidad nunca supera 80 m/s.
 - El ritmo de cada coche oscila un 3 %, sin favorecer a nadie de forma permanente.
-- Quien se desconecta conserva su coche en la carrera, pero no sale en la siguiente si no vuelve.
-- TikTok no avisa de quién se va: tras 15 minutos sin actividad (`InactiveSeconds`) no se sale en la siguiente carrera. Cualquier interacción devuelve el coche.
+- TikTok dice cuántos espectadores hay. Si sobran coches, se retiran al instante los de quienes llevan más tiempo callados; quien ha regalado sale el último. Si alguien seguía mirando, al participar recupera su coche con su distancia y su impulso.
+- TikTok no avisa de quién se va: tras 5 minutos sin actividad (`InactiveSeconds`) no se sale en la siguiente carrera. Cualquier interacción devuelve el coche.
 - Un regalo recibido durante el podio se guarda para la siguiente carrera, con sus monedas y el coche dorado.
 - Cada 50 likes de una persona dan 2 s de impulso a su coche. Al alcanzar todo el público 150 por coche, con un mínimo de 500, son 5 s para todos. Esa meta no cambia a mitad de camino.
 - Un regalo, o una racha, de 30 monedas o más lleva la cámara a quien lo envía durante 5 s. Desde 500 son 10 s y su coche es dorado hasta el final de la carrera.

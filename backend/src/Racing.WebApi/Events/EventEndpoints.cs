@@ -15,6 +15,8 @@ public sealed record LiveEventRequest(
     Gift? Gift = null,
     int Likes = 0);
 
+public sealed record AudienceRequest(int Viewers);
+
 public sealed record RejectedEvent(string EventId, string Error);
 
 /// <param name="Outcomes">Cuántos sucesos tuvo cada resultado, según el motor.</param>
@@ -27,8 +29,25 @@ public static class EventEndpoints
 {
     private const int MaxBatch = 200;
 
-    public static void MapEvents(this IEndpointRouteBuilder app) =>
+    public static void MapEvents(this IEndpointRouteBuilder app)
+    {
         app.MapPost("/api/sessions/{sessionId}/events", Receive).RequireAuthorization(KeyAccess.Bridge);
+        app.MapPut("/api/sessions/{sessionId}/audience", SetAudience).RequireAuthorization(KeyAccess.Bridge);
+    }
+
+    private static IResult SetAudience(string sessionId, AudienceRequest audience, SessionRegistry sessions)
+    {
+        if (sessions.Find(sessionId) is not { } session)
+        {
+            return Results.Problem("La sesión no existe.", statusCode: StatusCodes.Status404NotFound);
+        }
+        if (audience.Viewers < 0)
+        {
+            return Results.Problem("Número de espectadores no válido.", statusCode: StatusCodes.Status400BadRequest);
+        }
+        session.SetViewers(audience.Viewers);
+        return Results.NoContent();
+    }
 
     private static IResult Receive(
         string sessionId,

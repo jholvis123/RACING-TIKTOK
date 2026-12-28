@@ -112,6 +112,31 @@ public sealed class LiveSession
         };
     }
 
+    /// <summary>
+    /// Ajusta los coches al número de espectadores que acaba de comunicar el proveedor. TikTok no
+    /// dice quién se va, pero sí cuántos quedan: los que sobran son, con toda probabilidad, los de
+    /// quienes llevan más tiempo callados. Quien ha regalado es el último en salir.
+    /// </summary>
+    public void ReportViewers(int viewers)
+    {
+        if (!Race.AcceptsRacers)
+        {
+            return;
+        }
+        var counted = Race.Ranking
+            .Where(r => ElapsedSeconds - r.Player.ArrivedSeconds >= rules.ArrivalGraceSeconds)
+            .ToList();
+        var absent = counted
+            .OrderBy(r => r.Diamonds > 0)
+            .ThenBy(r => r.Player.LastSeen)
+            .Take(Math.Max(0, counted.Count - viewers));
+        foreach (var racer in absent)
+        {
+            racer.Player.IsConnected = false;
+            Race.Retire(racer.Player.Id);
+        }
+    }
+
     /// <summary>Inicia la carrera en espera o, tras un podio, la siguiente.</summary>
     public void StartRace()
     {
@@ -163,10 +188,15 @@ public sealed class LiveSession
             var color = Palette[playersCreated++ % Palette.Length];
             player = new Player(liveEvent.PlayerId, liveEvent.Username, color);
             players.Add(player.Id, player);
+            player.ArrivedSeconds = ElapsedSeconds;
         }
         if (liveEvent.Timestamp >= player.LastEventAt)
         {
             player.Username = liveEvent.Username;
+            if (!player.IsConnected)
+            {
+                player.ArrivedSeconds = ElapsedSeconds;
+            }
             player.IsConnected = true;
             player.LastEventAt = liveEvent.Timestamp;
         }
@@ -212,8 +242,9 @@ public sealed class LiveSession
         {
             return EventOutcome.Ignored;
         }
-        // Su coche sigue en carrera: al volver lo recupera donde esté.
+        // Al volver recupera su coche como lo dejó.
         player.IsConnected = false;
+        Race.Retire(player.Id);
         player.LastEventAt = liveEvent.Timestamp;
         return EventOutcome.Accepted;
     }

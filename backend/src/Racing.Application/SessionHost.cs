@@ -11,6 +11,9 @@ public sealed class SessionHost
     /// <summary>Tras un bloqueo mayor se descarta el exceso en vez de avanzar de golpe.</summary>
     private const double MaxCatchUpSeconds = 10;
 
+    /// <summary>Un dato más viejo es de una conexión perdida: mejor no mostrarlo.</summary>
+    private static readonly TimeSpan ViewersValidity = TimeSpan.FromMinutes(2);
+
     private readonly Lock gate = new();
     private readonly RaceRules rules;
     private readonly SpeedProfile track;
@@ -20,6 +23,7 @@ public sealed class SessionHost
     private readonly NoticeBoard notices = new();
     private LiveSession session;
     private double pendingSeconds;
+    private (int Count, DateTimeOffset At)? viewers;
 
     /// <summary>Última carrera anotada y su estado en ese momento.</summary>
     private (Race Race, RaceStatus Status)? recorded;
@@ -55,8 +59,9 @@ public sealed class SessionHost
             var outcome = session.Handle(liveEvent);
             RecordRace(session.Race);
             NotifyPlayer(liveEvent, outcome, hadCar);
-            // Los likes no se guardan: son demasiados y solo importan en el momento.
-            if (liveEvent.Type != LiveEventType.Like
+            // Ni los likes, que son demasiados, ni los avisos de que alguien con coche sigue ahí.
+            var isRoutine = liveEvent.Type == LiveEventType.Like || (liveEvent.Type == LiveEventType.Join && hadCar);
+            if (!isRoutine
                 && (outcome is EventOutcome.Accepted or EventOutcome.RaceFull))
             {
                 var raceId = recorded?.Race == session.Race ? session.Race.Id : (Guid?)null;
@@ -98,11 +103,21 @@ public sealed class SessionHost
         }
     }
 
+    /// <summary>Espectadores que hay ahora en el LIVE, tengan coche o no.</summary>
+    public void SetViewers(int count)
+    {
+        lock (gate)
+        {
+            viewers = (count, clock.GetUtcNow());
+            session.ReportViewers(count);
+        }
+    }
+
     public RaceSnapshot Snapshot()
     {
         lock (gate)
         {
-            return session.ToSnapshot(startMs, rules);
+            return session.ToSnapshot(startMs, rules) with { Viewers = RecentViewers() };
         }
     }
 
@@ -153,6 +168,9 @@ public sealed class SessionHost
                     new LeaderboardRow(r.Position, r.Player.Username, r.Distance))];
         }
     }
+
+    private int? RecentViewers() =>
+        viewers is { } last && clock.GetUtcNow() - last.At < ViewersValidity ? last.Count : null;
 
     private void NotifyPlayer(LiveEvent liveEvent, EventOutcome outcome, bool hadCar)
     {
