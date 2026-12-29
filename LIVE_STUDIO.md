@@ -1,6 +1,6 @@
 # Transmitir con TikTok LIVE Studio
 
-**Falta probarlo en LIVE Studio.** La pantalla se ha comprobado en Chromium a 1080×1920. Los pasos dentro de LIVE Studio y los comandos de Windows se basan en documentación, no en una prueba.
+La carrera se ha emitido en un LIVE real con la opción C. **Zombis, isla y Luna dentro del juego solo se han probado con público simulado.** Las opciones A y B se basan en documentación.
 
 ## 1. Preparar (una sola vez)
 
@@ -39,6 +39,9 @@
 
 3. La pantalla está en `http://localhost:5080/#clave=clave-1`. La clave desaparece de la barra de direcciones al abrirla.
 4. Arranca el Bridge cuando empiece el LIVE.
+5. Abre el panel, `http://localhost:5080/panel#clave=clave-3`, en otra ventana o en otro navegador. **No la captures.** Desde ahí cambias de juego, abres votaciones y ajustas las partidas.
+
+El servidor empieza en la isla y a los pocos segundos ya hay partida. Se cambia con `Racing:FirstGame`.
 
 ## 3. Llevar la pantalla a LIVE Studio
 
@@ -79,6 +82,7 @@ Con las franjas estimadas, el chat taparía parte del coche protagonista. La cá
 
 ## Durante el LIVE
 
+- **Quédate y participa.** TikTok puede limitar un LIVE que se lleva solo, ver [Qué funciona en TikTok LIVE](TIKTOK_LIVE_RESEARCH.md#lo-que-puede-limitar-o-cerrar-un-live).
 - Desactiva la suspensión del PC y de la pantalla.
 - Si se corta la conexión, la pantalla avisa a los 5 s y se recupera sola.
 - Si el servidor se reinicia, la pantalla se reconecta sola. La carrera en curso se cancela y empieza otra.
@@ -90,5 +94,5 @@ Con las franjas estimadas, el chat taparía parte del coche protagonista. La cá
 |---|---|
 | Conectando con la carrera | Comprueba que el servidor está en marcha |
 | Sin acceso: revisa la clave del enlace | La clave no es la de `Racing:ScreenKey` |
-| Esperando a los primeros corredores | Nadie ha entrado aún. Si hay público, revisa el Bridge |
+| Esperando a los primeros corredores | Nadie ha entrado aún en la carrera. Si hay público, revisa el Bridge |
 | Este navegador no puede mostrar la carrera en 3D | Activa la aceleración por hardware en el navegador u OBS |

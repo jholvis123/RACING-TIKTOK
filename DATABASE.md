@@ -11,6 +11,9 @@ SQL Server con Entity Framework Core 10. El esquema se define en `backend/src/Ra
 | `Races` | Carreras: estado, inicio y fin | Único por sesión y número |
 | `RaceResults` | Clasificación final | Un puesto por espectador y un espectador por puesto |
 | `LiveEvents` | Sucesos procesados | Único por sesión, proveedor e identificador |
+| `GameRounds` | Partidas de zombis e isla | `Id` |
+| `GameRoundResults` | Puesto, puntos y si sobrevivió | Una fila por partida y espectador |
+| `GameSettings` | Ajustes cambiados desde el panel | Por sesión y juego |
 
 - Los identificadores distinguen mayúsculas, igual que el motor.
 - Ninguna relación borra en cascada: el historial no desaparece por accidente.
@@ -41,6 +44,10 @@ El motor no espera a la base de datos. Anota lo ocurrido en una cola en memoria 
 Al arrancar se leen el último número de carrera y los 20 000 sucesos más recientes de cada sesión, para no procesar dos veces un regalo.
 
 Solo debe haber un servidor por base de datos: otro cancelaría al arrancar las carreras del primero.
+
+## Licencia
+
+SQL Server **Developer** es gratuito, pero solo para desarrollo y pruebas. Para emitir usa **Express**, también gratuito y suficiente. Revisa las condiciones de tu edición.
 
 ## Conexión
 

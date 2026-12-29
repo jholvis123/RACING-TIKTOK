@@ -1,5 +1,24 @@
 # Cambios
 
+## Más gente, más acción
+
+- **Zombis en mundo abierto.** El equipo recorre un pueblo con casas y calles, los zombis llegan por todos lados y cada persona dispara por su cuenta. Tocar dispara más rápido, una Rosa lanza una granada y las cajas dan mejores armas.
+- **Golpes de verdad en la isla.** Combos de puños y patadas con carga, contacto, retroceso y caída, sonido propio y cifras de daño. Tocar es correr; una Rosa, golpear al más cercano.
+- **Hasta 500 personas** en zombis e isla. La carrera sigue en 200.
+- **Acción desde el primer segundo.** El servidor arranca en la isla y, sin público, juegan los BOT. Quien llega ocupa el lugar de uno, con luz y cámara.
+- Quien cae sigue ayudando con sus toques.
+- Pantalla más clara: una frase con el objetivo, qué hace tocar, qué hace una Rosa y una palabra que va cambiando.
+- Menos espera entre partidas.
+- [Qué funciona en TikTok LIVE](TIKTOK_LIVE_RESEARCH.md), con sus fuentes y lo que no está demostrado.
+
+## Tres juegos y Luna
+
+- Zombis e isla se suman a la carrera, con el mismo motor, órdenes por comentario y regalos.
+- Cinco circuitos y objetos en la pista.
+- Luna aparece en la pantalla y narra lo que ocurre.
+- Panel de administración: juego, partidas, votaciones, ajustes, historial y simulador.
+- El historial guarda las partidas de los tres juegos.
+
 ## Público del LIVE
 
 - La pantalla muestra cuántos espectadores hay en el LIVE, además de los coches.

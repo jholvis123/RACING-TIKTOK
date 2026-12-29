@@ -1,13 +1,18 @@
 # SignalR
 
-Hub: `/hubs/racing`. Es de solo lectura: ningún mensaje del cliente modifica la carrera.
+Hub: `/hubs/racing`. Es de solo lectura: ningún mensaje del cliente modifica un juego.
 
 | Mensaje | Dirección | Contenido |
 |---|---|---|
 | `Watch(sesión)` | Cliente a servidor | Suscribe a la sesión y devuelve su `RaceSnapshot` actual. Falla si no existe |
-| `RaceUpdated` | Servidor a cliente | `RaceSnapshot` completo, 10 veces por segundo |
+| `WatchStage(sesión)` | Cliente a servidor | Suscribe a los tres juegos y devuelve cuál se emite |
+| `StageUpdated` | Servidor a cliente | Juego, pausa, votación y estado de Luna. Cada segundo y al cambiar |
+| `RaceUpdated` | Servidor a cliente | `RaceSnapshot` completo, 10 veces por segundo, durante una carrera |
+| `ArcadeUpdated` | Servidor a cliente | `ArcadeSnapshot` completo, 10 veces por segundo, en zombis e isla |
 
-El contrato está en `frontend/src/app/core/race-snapshot.ts` y en `backend/src/Racing.Application/RaceSnapshot.cs`; ambos deben cambiar a la vez.
+Los contratos están en `frontend/src/app/core/race-snapshot.ts` y `arcade-snapshot.ts`, y en `RaceSnapshot.cs` y `Arcade/ArcadeSnapshot.cs` de `backend/src/Racing.Application`; ambos lados deben cambiar a la vez.
+
+`ArcadeSnapshot` omite los campos con su valor por defecto y a los eliminados que no están entre los cinco primeros. Por eso con 500 personas ocupa unos 180 KB y no más.
 
 Cada envío contiene el estado completo, así que perder uno no importa. Tras reconectar, el cliente llama de nuevo a `Watch`.
 
@@ -15,7 +20,7 @@ Una racha de regalos es un solo suceso: conserva su `id` y su `count` crece.
 
 `viewers` es el número de espectadores del LIVE, o `null` si hace más de 2 minutos que no llega.
 
-`interaction` reúne lo que el público puede lograr:
+En la carrera, `interaction` reúne lo que el público puede lograr:
 
 | Campo | Contenido |
 |---|---|

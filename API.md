@@ -14,7 +14,8 @@ Dirección en desarrollo: `http://localhost:5080`. Las enumeraciones viajan en m
 | `POST /api/races/{id}/finish` | Todos | Finaliza la carrera actual. Requiere clave |
 | `POST /api/sessions/{sesión}/events` | Todos | Recibe sucesos del Bridge. Requiere su clave |
 | `PUT /api/sessions/{sesión}/audience` | Todos | Recibe del Bridge cuántos espectadores hay: `{ "viewers": 153 }`. Requiere su clave |
-| `/hubs/racing` | Todos | Estado de la carrera, ver [SignalR](SIGNALR_EVENTS.md) |
+| `/api/admin/...` | Todos | Panel, ver [más abajo](#panel). Requiere la clave de administración |
+| `/hubs/racing` | Todos | Estado del juego, ver [SignalR](SIGNALR_EVENTS.md) |
 | `GET /api/dev/simulator` | Desarrollo | Sesiones y regalos de ejemplo |
 | `POST /api/dev/sessions/{sesión}/actions` | Desarrollo | Ejecuta una acción del simulador |
 
@@ -60,13 +61,32 @@ En una racha, `count` es el total acumulado. Los tipos son `JOIN`, `LEAVE`, `FOL
 
 Un suceso no válido no afecta al resto. La respuesta los separa: `{ "outcomes": { "ACCEPTED": 2 }, "rejected": [{ "eventId": "3", "error": "..." }] }`. Reenviar un lote es seguro: lo ya procesado cuenta como `DUPLICATE`.
 
+## Panel
+
+Todas las rutas empiezan por `/api/admin` y exigen `Racing:AdminKey`. La página `/panel#clave=...` las usa. Una orden aceptada devuelve 204; una imposible, 409.
+
+| Ruta | Uso |
+|---|---|
+| `GET /sessions`, `/server`, `/logs` | Sesiones, carga del servidor y últimos registros |
+| `GET /sessions/{sesión}` | Qué se juega, participantes, tiempo y Luna |
+| `GET /sessions/{sesión}/players` | Clasificación actual |
+| `POST /sessions/{sesión}/select` | Cambia de juego: `{ "game": "ARENA" }` (`RACING`, `ZOMBIES`) |
+| `POST /sessions/{sesión}/start`, `/pause`, `/resume`, `/finish`, `/restart` | Control de la partida |
+| `POST /sessions/{sesión}/vote` | El público elige el siguiente juego en 25 s |
+| `POST /sessions/{sesión}/event` | Provoca un suceso en zombis o isla |
+| `PUT /sessions/{sesión}/options` | Avisos a Luna y circuito fijo |
+| `GET` y `PUT /sessions/{sesión}/settings/{juego}` | Ajustes, desde la siguiente partida |
+| `GET /sessions/{sesión}/rounds`, `/stats`, `GET /rounds/{id}` | Historial. 503 sin base de datos |
+
 ## Acciones del simulador
+
+Además de en desarrollo, está disponible con `Racing:Simulator` y la clave de administración, para ensayar. Quítalo antes del LIVE.
 
 ```json
 { "action": "GIFT", "count": 1, "giftId": "5655" }
 ```
 
-`count` va de 1 a 200 (predeterminado: 1). `giftId` solo se usa con regalos.
+`count` va de 1 a 500 (predeterminado: 1). `giftId` solo se usa con regalos.
 
 | Acción | Efecto |
 |---|---|

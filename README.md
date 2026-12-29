@@ -1,8 +1,16 @@
-# TikTok Racing LIVE
+# Juegos interactivos para TikTok LIVE
 
-Juego de carreras 3D en vertical (9:16) para transmitir en TikTok LIVE Studio. Cada espectador tendrá su coche y podrá impulsarlo con regalos.
+Tres juegos 3D en vertical (9:16) que el público controla con toques, comentarios y regalos. Comparten motor, pantalla y panel, y Luna puede narrarlos.
 
-**Estado:** Fase 10, la última prevista. El motor de carrera funciona en el servidor, guarda los resultados en SQL Server y se prueba con un simulador. El Bridge que lo conecta con TikTok está hecho, pero falta probarlo con un LIVE real, igual que la captura en LIVE Studio.
+| Juego | Tocar la pantalla | Rosa | Algunas palabras |
+|---|---|---|---|
+| **Survival Arena:** gana el último en pie | Correr y escapar | Golpear al más cercano | ATACAR, DEFENDER, SALTAR, CURAR, ESCONDERSE |
+| **Zombie Apocalypse:** el equipo resiste cinco oleadas en un pueblo abierto | Disparar más rápido | Lanzar una granada | RECOGER, CORRER, CURAR, RESCATAR, REPARAR, MÉDICO |
+| **Racing Chaos:** gana quien llega más lejos | Acelerar | Turbo | TURBO, ESCUDO, SALTAR, IZQUIERDA, DERECHA |
+
+Se entra escribiendo JUGAR o con cualquier interacción. Zombis e isla admiten 500 personas; la carrera, 200. Si falta público, juegan BOT, siempre rotulados.
+
+**Estado:** los tres juegos funcionan con público simulado. La carrera ya se ha emitido en un LIVE real; **zombis, isla y la versión actual de la carrera todavía no.**
 
 ## Requisitos
 
@@ -28,6 +36,7 @@ npm start
 ```
 
 - Pantalla del LIVE: `http://localhost:4200`
+- Panel: `http://localhost:4200/panel#clave=...`, con la `Racing:AdminKey`
 - Simulador: `http://localhost:4200/simulador`
 
 Parámetros de la pantalla:
@@ -46,6 +55,18 @@ El servidor entrega la pantalla y no hace falta `npm start`. Los pasos están en
 ### Conectar con TikTok
 
 La conexión no es oficial: lee antes [Integración con TikTok](TIKTOK_INTEGRATION.md). Los pasos están en [Bridge](bridge/README.md).
+
+### Narrar con Luna
+
+Luna es el personaje de AI Character Studio y se ejecuta aparte. Desde `backend/src/Racing.WebApi/`:
+
+```bash
+dotnet user-secrets set "Racing:Luna:Url" "http://localhost:5090"
+dotnet user-secrets set "Racing:Luna:Key" "clave-de-sucesos-de-luna"
+dotnet user-secrets set "Racing:Luna:Screen" "http://localhost:5090/escena?modo=esquina"
+```
+
+Sin esos valores los juegos funcionan igual, sin narración. Con Luna en la pantalla del juego, cierra su ventana propia: si no, se oye dos veces.
 
 ### Guardar los resultados
 
@@ -70,10 +91,11 @@ La base de datos y sus tablas se crean al arrancar.
 
 Las pruebas de base de datos se omiten si no defines `RACING_TEST_SQL` con la conexión a un SQL Server de pruebas.
 
-Si cambias el circuito en `circuit.ts`, ejecuta `npm run track:export`.
+Si cambias un circuito, ejecuta `npm run track:export`.
 
 ## Documentación
 
+- [Qué funciona en TikTok LIVE](TIKTOK_LIVE_RESEARCH.md)
 - [Arquitectura](ARCHITECTURE.md)
 - [API](API.md)
 - [Transmitir con LIVE Studio](LIVE_STUDIO.md)

@@ -2,12 +2,41 @@
 
 ## Automáticas
 
-- `dotnet test`: 72 pruebas, 6 de ellas contra SQL Server real, de duración, clasificación, determinismo, regalos, rachas, duplicados, reconexión, aislamiento entre sesiones, validación, persistencia, claves de acceso, sucesos del Bridge, avisos, SignalR, límites de uso, borrado de datos antiguos y ausencia del simulador en producción.
-- `npm test -- --watch=false`: 72 pruebas de HUD, conexión, etiquetas, trazado, interpolación, carriles, cámara, escena, coche, turbo, shaders, liberación de recursos y bucle.
+- `dotnet test`: 153 pruebas, algunas contra SQL Server real, de los tres juegos, órdenes por comentario, equilibrio de los regalos, 500 participantes, panel, avisos a Luna, duración, clasificación, determinismo, regalos, rachas, duplicados, reconexión, aislamiento entre sesiones, validación, persistencia, claves de acceso, sucesos del Bridge, avisos, SignalR, límites de uso, borrado de datos antiguos y ausencia del simulador en producción.
+- `npm test -- --watch=false`: 106 pruebas de HUD, zombis, isla, avisos, conexión, etiquetas, trazado, interpolación, carriles, cámara, escena, coche, turbo, shaders, liberación de recursos y bucle.
 
-- `pytest`, en `bridge/`: 31 pruebas de interpretación de mensajes, reconexión, duplicados, cola, configuración y errores. Los mensajes se construyen con las clases de TikTokLive y pasan por su bucle de lectura real.
+- `pytest`, en `bridge/`: 36 pruebas de interpretación de mensajes, reconexión, duplicados, cola, configuración y errores. Los mensajes se construyen con las clases de TikTokLive y pasan por su bucle de lectura real.
 
 Tres de las pruebas del Bridge usan un servidor real en desarrollo, sin clave de pantalla, y se omiten si no se definen `RACING_TEST_URL` y `RACING_TEST_KEY`, su `Racing:BridgeKey`.
+
+## Tres juegos (29 de diciembre de 2026)
+
+**Todo con público simulado; falta un LIVE real.** Equipo de transmisión: Ryzen 7 5800H, 16 GB y RTX 3050 de portátil.
+
+Carga con `node scripts/load-test.mjs JUEGO`, por la entrada del Bridge y con una pantalla conectada:
+
+| Juego | Personas | Envío (p50 / p95) | Paso del motor | Estado cada | Tamaño | Memoria |
+|---|---|---|---|---|---|---|
+| Zombis | 200 | — | — | — | 72 KB | — |
+| Zombis | 500 | 2,6 / 5,4 ms | 0,68 ms | 96 ms | 173 KB | 162 MB |
+| Isla | 500 | 2,4 / 5,8 ms | 0,43 ms | 96 ms | 181 KB | 184 MB |
+| Carrera | 200 | 2,9 / 6,0 ms | 0,30 ms | 96 ms | 56 KB | 152 MB |
+
+Cada paso dispone de 50 ms. Se ignoraron todos los sucesos repetidos y las cinco reconexiones de cada prueba recuperaron el estado. El guion mide de 1 a 500, pero solo la serie de zombis empezó sin gente: las otras midieron siempre con el máximo dentro.
+
+Imagen a 675×1200:
+
+| Escena | FPS |
+|---|---|
+| Zombis, 30 personas | unos 106 |
+| Zombis, 500 personas | 55-56, mínimo 39 |
+| Isla, 500 personas | 58-62, mínimo 39 |
+| Isla, 200 personas, con Luna en pantalla y narrando | 49-78 |
+| Carrera, 200 coches, con Luna | 87 |
+
+Al abrir la página hay un tirón de carga (mínimo de 11 FPS). No se ha medido con LIVE Studio emitiendo a la vez, que también usa la tarjeta gráfica.
+
+Recorrido a la vista: partida de BOT sin público, llegada de espectadores a mitad, oleadas, jefe, regalos grandes, golpes, cierre de la zona, podio, nueva partida, cambio de juego y narración de Luna.
 
 ## Seguridad y despliegue (Fase 10)
 
@@ -163,8 +192,8 @@ Memoria: con 3.220 altas de jugadores con turbo, las geometrías (33) y las text
 
 ## Pendiente
 
-- Conexión con un LIVE real, ver [Integración con TikTok](TIKTOK_INTEGRATION.md#primera-prueba-en-un-live).
-- FPS en el equipo de transmisión, en calidad alta y baja. **Estas cifras no demuestran que se soporten 200 jugadores.**
+- Zombis, isla y Luna dentro del juego en un LIVE real.
+- FPS con LIVE Studio emitiendo.
 - Captura en TikTok LIVE Studio y zonas que tapa su interfaz.
 - Franjas que tapa TikTok, con el modo de ensayo.
 - Resistencia de 30 y 60 minutos, y cualquier duración en el equipo de transmisión.

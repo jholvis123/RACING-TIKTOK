@@ -2,15 +2,16 @@
 
 ## Principio
 
-El servidor decide y la pantalla dibuja. Puestos, velocidades, impulsos, tiempos y ganadores se calculan en .NET.
+El servidor decide y la pantalla dibuja. Puestos, golpes, disparos, tiempos y ganadores se calculan en .NET. Luna solo cuenta lo que ya ha ocurrido.
 
 ```
 Simulador (desarrollo) ─┐
-                        ├─ LiveEvent ─> LiveEventIngestor ─> LiveSession ─> Race
-Bridge de TikTok ───────┘                                        │
-                                                          RaceSnapshot (10/s)
-                                                                 │ SignalR
-                   WebGL <─ RaceWorld <─ SnapshotInterpolator <──┘
+                        ├─ LiveEvent ─> GameHost ─> Racing | Zombies | Arena
+Bridge de TikTok ───────┘                  │  │
+                                           │  └─ momentos ─> Narrator ─> Luna
+                                 estado completo (10/s)
+                                           │ SignalR
+                                   Pantalla y panel
 ```
 
 El simulador y TikTok comparten entrada, validación y motor.
@@ -19,10 +20,10 @@ El simulador y TikTok comparten entrada, validación y motor.
 
 | Proyecto | Contenido |
 |---|---|
-| `Racing.Domain` | Carrera, sesión, jugadores, regalos y reglas. Sin dependencias |
-| `Racing.Application` | Validación de sucesos, sesiones concurrentes y contrato de estado |
+| `Racing.Domain` | Carrera, sesión, jugadores, regalos y reglas. En `Arcade/`, zombis, isla y lo que comparten. Sin dependencias |
+| `Racing.Application` | Validación de sucesos, sesiones concurrentes, contrato de estado, `GameHost` (qué juego recibe los sucesos) y `Narrator` (qué se cuenta a Luna) |
 | `Racing.Infrastructure` | Entity Framework Core: tablas, migraciones y `SqlRaceStore` |
-| `Racing.WebApi` | Reloj, SignalR, configuración y simulador |
+| `Racing.WebApi` | Reloj, SignalR, configuración, panel, simulador y envío a Luna |
 
 La carpeta `Access` comprueba las claves y `Events` recibe los sucesos del Bridge. La carpeta `Races` de `Racing.WebApi` contiene la API de carreras.
 
@@ -52,8 +53,11 @@ EventSource (TikTokLive) ─> Supervisor ─> EventSender (cola) ─> POST /api/
 | `core/` | Contrato de estado y conexión con el servidor |
 | `dev/` | Panel del simulador; no entra en producción |
 | `features/broadcast/` | Pantalla que se transmite |
+| `features/panel/` | Panel de administración |
 | `features/broadcast/rehearsal/` | Medidas para preparar el LIVE, con `?ensayo=si` |
 | `features/broadcast/hud/` | Encabezado, clasificación, eventos, regalos, cuenta atrás y podio |
+| `game/arcade/` | Lo común a zombis e isla: personajes, golpes, barras, daño y cámara |
+| `game/zombies/`, `game/arena/` | El pueblo y la isla |
 | `game/track/` | Trazado, pista, cielo y entorno |
 | `game/vehicles/` | Flota, material y movimiento de cada jugador |
 | `game/vehicles/car/` | Geometría del coche por piezas |
@@ -86,7 +90,7 @@ EventSource (TikTokLive) ─> Supervisor ─> EventSender (cola) ─> POST /api/
 - **Etiquetas selectivas.** Solo se muestran las que caben enteras y no pisan otro coche ni otra etiqueta. Tienen prioridad los coches cercanos.
 - **Los comentarios no se muestran.** Solo se indica quién comenta, porque el texto no está moderado.
 - **Iconos:** `@lucide/angular` (licencia ISC); solo se incluyen los utilizados.
-- **Administración aparte.** La pantalla de transmisión no contiene controles. El panel tendrá su propia ruta y autenticación cuando exista el backend.
+- **Administración aparte.** La pantalla de transmisión no contiene controles. El panel está en `/panel` y exige su propia clave.
 
 - **El servidor entrega la pantalla.** `npm run build` la deja en `wwwroot`. Una sola dirección y un solo proceso, sin CORS.
 - **Recargar ante un fallo de vídeo.** La pantalla no guarda nada propio: recargarla es más seguro que reconstruir la escena por partes.
@@ -103,15 +107,32 @@ EventSource (TikTokLive) ─> Supervisor ─> EventSender (cola) ─> POST /api/
 ### Motor
 
 - **.NET 10** en lugar de .NET 8, sin soporte desde noviembre de 2026.
+- **Validación y registro propios de .NET.** No se usan FluentValidation ni Serilog: la validación son unas pocas reglas junto a cada contrato y el registro integrado cubre lo necesario.
+- **Un comentario solo puede ser una orden de la lista.** `CommandParser` compara la primera palabra de textos de hasta tres. Lo demás no hace nada en el juego.
+- **Un solo pueblo.** `town-map.json` contiene calles y casas: el servidor lo usa para los choques y la pantalla lo dibuja.
+- **Zombis cercanos por cuadrícula.** Con 500 personas, comparar a cada una con cada zombi costaría demasiado; `SpatialGrid` solo mira alrededor.
+- **Golpes en dos tiempos.** El servidor decide el golpe y su resultado 0,2 s después. La pantalla dibuja la carga, el contacto y el retroceso a partir de ese dato, sin decidir nada.
 - **Orden de fases.** El motor (Fase 5) y un SignalR básico (Fase 6) se adelantan a la Fase 3: sin ellos, el simulador necesitaría un segundo motor en el navegador.
 - **Pasos fijos de 50 ms.** Los mismos sucesos en los mismos pasos dan siempre el mismo resultado.
-- **Una sola fuente del circuito.** `npm run track:export` genera `track.json` a partir de la pista 3D; el servidor lo usa para frenar en las curvas.
+- **Una sola fuente del circuito.** `npm run track:export` genera `tracks.json` a partir de las pistas 3D; el servidor lo usa para frenar en las curvas.
 - **Rachas.** Cada aviso trae el total acumulado y solo cuentan las unidades nuevas. Funciona aunque los avisos se repitan, se desordenen o se pierdan.
 - **Sesiones fijas.** Se definen en la configuración; un cliente no puede crear otras. Cada una tiene su bucle y su bloqueo.
 - **La carrera no espera a la base de datos.** Los resultados y sucesos pasan por una cola, ver [Base de datos](DATABASE.md). Reiniciar el servidor cancela la carrera en curso, pero conserva el historial.
 - **Reglas de regalos en la configuración.** Hay una sola fuente; llevarlas a la base de datos solo compensa si se editan desde un panel.
 
-## Reglas del juego
+## Reglas de zombis e isla
+
+Los valores iniciales están en `Racing:Games` de `appsettings.json`; los cambios del panel se guardan en la base de datos y valen desde la siguiente partida.
+
+- **Sin público hay partida.** Con `Showcase`, los BOT juegan solos a los 4 s. Quien llega ocupa el lugar de un BOT con al menos el 70 % de la vida.
+- **Quien cae sigue contando.** En zombis, sus toques lo levantan. En la isla, llenan una barra que trae suministros para todos.
+- **Un regalo ayuda, no asegura la victoria.** Hay un máximo de ventajas por persona y partida, y espera entre embestidas. Con una Rosa cada 5 s se ganaron 0 o 1 de 12 partidas simuladas.
+- **Regalos grandes, efectos grandes.** Desde 30 monedas, torreta o onda expansiva; desde 500, bombardeo o lluvia de suministros. La cámara sigue a quien lo envía.
+- **La dificultad crece con el público**: más zombis, más vida y más daño. Nunca hay más de 130 a la vez.
+- **La zona de la isla** empieza más ancha cuanta más gente hay y se cierra hasta forzar un ganador.
+- **El servidor arranca en `Racing:FirstGame`**, ahora la isla: tiene acción desde el principio, mientras que la carrera espera a alguien.
+
+## Reglas de la carrera
 
 Se configuran en la sección `Racing:Rules` de `appsettings.json`.
 
