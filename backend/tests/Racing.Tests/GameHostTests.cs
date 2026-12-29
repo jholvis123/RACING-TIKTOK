@@ -63,6 +63,9 @@ public class GameHostTests
         host.Select(GameKind.Zombies);
         Assert.Equal(EventOutcome.Duplicate, host.Handle(gift));
         Assert.Equal(EventOutcome.Duplicate, host.Handle(gift with { EventId = "otro" }));
+        var likes = Event(LiveEventType.Like, "ana") with { Likes = 5 };
+        Assert.NotEqual(EventOutcome.Duplicate, host.Handle(likes));
+        Assert.Equal(EventOutcome.Duplicate, host.Handle(likes));
     }
 
     [Fact]
@@ -106,6 +109,10 @@ public class GameHostTests
         Run(host, 26);
         Assert.Equal(GameKind.Arena, host.Stage().Game);
         Assert.Null(host.Stage().Vote);
+
+        host.OpenVote();
+        host.Select(GameKind.Zombies);
+        Assert.Null(host.Stage().Vote); // Elegir a mano la cierra: si no, lo desharía al terminar.
     }
 
     [Fact]

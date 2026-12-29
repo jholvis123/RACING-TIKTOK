@@ -54,8 +54,8 @@
 
 .podium {
   top: 37cqw;
-  right: 8cqw;
-  left: 8cqw;
+  right: max(8cqw, var(--luna-space));
+  left: var(--side);
 }
 
 .podium.below {

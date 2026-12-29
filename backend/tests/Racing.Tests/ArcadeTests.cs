@@ -277,4 +277,23 @@ public class ArcadeTests(ITestOutputHelper output)
         Assert.False(racer.Touch(TrackItemKind.Rock, rules));
         Assert.True(racer.Touch(TrackItemKind.Oil, rules));
     }
+
+    [Theory]
+    [InlineData(GameKind.Zombies)]
+    [InlineData(GameKind.Arena)]
+    public void Ordenar_que_empiece_acorta_la_cuenta_atras_y_no_la_alarga(GameKind game)
+    {
+        var session = Create(game, new GameSettings { CountdownSeconds = 60 });
+        session.Handle(Event(1, LiveEventType.Join), 1);
+        Run(session, 1);
+        Assert.Equal(RoundStatus.Countdown, session.Status);
+        session.Start();
+        Assert.Equal(3, session.RemainingSeconds, 1);
+        Run(session, 2);
+        session.Start();
+        Assert.True(session.RemainingSeconds <= 1.1);
+        Run(session, 2);
+        Assert.Equal(RoundStatus.Running, session.Status);
+        Assert.Throws<InvalidOperationException>(session.Start);
+    }
 }

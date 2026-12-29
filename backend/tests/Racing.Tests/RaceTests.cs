@@ -104,7 +104,12 @@ public class RaceTests
     {
         var session = TestData.Session();
         session.StartRace();
+        Assert.Throws<InvalidOperationException>(session.FinishRace); // Aún en la cuenta atrás.
+        session.StartRace(); // La acorta.
+        while (session.Race.Status == RaceStatus.Countdown)
+        {
+            session.Step();
+        }
         Assert.Throws<InvalidOperationException>(session.StartRace);
-        Assert.Throws<InvalidOperationException>(session.FinishRace);
     }
 }

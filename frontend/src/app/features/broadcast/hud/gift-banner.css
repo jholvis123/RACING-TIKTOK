@@ -9,7 +9,7 @@
   display: flex;
   align-items: center;
   gap: 2.4cqw;
-  max-width: 84cqw;
+  max-width: min(84cqw, 96cqw - var(--luna-space));
   padding: 1.8cqw 3.6cqw;
   border: 0.4cqw solid #ffd60a;
   border-radius: 3cqw;

@@ -1,4 +1,4 @@
-<main class="stage">
+<main class="stage" [class.with-luna]="luna()">
   <canvas #canvas class="scene" aria-label="Juego en vivo"></canvas>
   @if (game() === 'RACING') {
     @if (snapshot(); as current) {
@@ -10,16 +10,17 @@
   @if (luna(); as url) {
     <app-luna-corner class="luna" [url]="url" />
   }
-  @if (stage()?.vote; as vote) {
-    <app-vote-panel class="vote" [vote]="vote" />
-  }
   @if (stage()?.paused) {
     <p class="paused" role="status">
       <svg lucidePause class="pause" aria-hidden="true"></svg>Volvemos enseguida
     </p>
-  }
-  @if (message(); as text) {
-    <p class="message" role="status">{{ text }}</p>
+  } @else {
+    @if (stage()?.vote; as vote) {
+      <app-vote-panel class="vote" [vote]="vote" />
+    }
+    @if (message(); as text) {
+      <p class="message" role="status">{{ text }}</p>
+    }
   }
   @if (rehearsing) {
     <app-rehearsal [output]="output" />

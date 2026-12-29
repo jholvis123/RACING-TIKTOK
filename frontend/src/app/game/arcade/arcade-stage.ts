@@ -37,7 +37,7 @@ export abstract class ArcadeStage implements GameView {
   protected readonly motion = new ArcadeInterpolator();
   protected readonly actors = new ActorRegistry();
   protected readonly particles = new Particles();
-  protected readonly shields = new Shields();
+  protected readonly shields = new Shields('#58d8ff', 0.45);
   protected readonly bars = new HealthBars();
   protected readonly crowd: Crowd;
   protected readonly sun: DirectionalLight;

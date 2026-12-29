@@ -15,7 +15,16 @@
   /* Franjas que tapa TikTok: perfil arriba, chat abajo. Nada importante debe quedar en ellas. */
   --safe-top: 14cqw;
   --safe-bottom: 64cqw;
+
+  /* Ancho que ocupa Luna a la derecha, si está. */
+  --luna-space: 0cqw;
+  --side: 8cqw;
   container-type: inline-size;
+}
+
+.stage.with-luna {
+  --luna-space: 33cqw;
+  --side: 3.5cqw;
 }
 
 .scene {
@@ -35,8 +44,8 @@
 .vote {
   position: absolute;
   top: 58cqw;
-  right: 8cqw;
-  left: 8cqw;
+  right: max(8cqw, var(--luna-space));
+  left: var(--side);
 }
 
 .paused {

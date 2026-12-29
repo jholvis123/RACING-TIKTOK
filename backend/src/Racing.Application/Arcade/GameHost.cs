@@ -362,6 +362,7 @@ public sealed class GameHost
             return;
         }
         narrator.Clear();
+        votes = null;
         pendingSeconds = 0;
         IsPaused = false;
         if (arcade is null)

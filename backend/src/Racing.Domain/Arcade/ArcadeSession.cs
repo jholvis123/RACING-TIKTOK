@@ -197,11 +197,17 @@ public abstract class ArcadeSession<TFighter> : IArcadeSession
         }
     }
 
+    /// <summary>Abre la cuenta atrás; si ya corre, la deja en los últimos segundos.</summary>
     public void Start()
     {
         if (Status == RoundStatus.Finished)
         {
             Prepare();
+        }
+        if (Status == RoundStatus.Countdown)
+        {
+            phaseSeconds = Math.Max(phaseSeconds, Settings.CountdownSeconds - Race.LastCallSeconds);
+            return;
         }
         if (Status != RoundStatus.Waiting)
         {

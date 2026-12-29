@@ -10,15 +10,17 @@ internal sealed class RecentEvents
 {
     private const int Capacity = 20_000;
     private const int MaxAudience = 1000;
-    private readonly Dictionary<string, int> seen = [];
-    private readonly Queue<string> order = new();
+    private readonly Memory events = new();
+
+    /// <summary>Aparte: llegan a cientos y harían olvidar los regalos.</summary>
+    private readonly Memory likes = new();
     private readonly Dictionary<PlayerId, LiveEvent> audience = [];
 
     /// <returns>Cero si ya se conocía o no aporta nada.</returns>
     public int NewUnits(LiveEvent e)
     {
-        // Los likes llegan a cientos: harían olvidar los regalos, y su repetición apenas importa.
-        if (e.Type != LiveEventType.Like && !Raise($"{e.Provider}|{e.EventId}", 1, out _))
+        var memory = e.Type == LiveEventType.Like ? likes : events;
+        if (!memory.Raise($"{e.Provider}|{e.EventId}", 1, out _))
         {
             return 0;
         }
@@ -31,7 +33,7 @@ internal sealed class RecentEvents
         {
             return gift.Count;
         }
-        return Raise($"{e.PlayerId}|{gift.Id}|{gift.StreakId}", gift.Count, out var before) ? gift.Count - before : 0;
+        return events.Raise($"{e.PlayerId}|{gift.Id}|{gift.StreakId}", gift.Count, out var before) ? gift.Count - before : 0;
     }
 
     /// <summary>Quien ha dado señales desde entonces, como si acabara de entrar.</summary>
@@ -52,21 +54,29 @@ internal sealed class RecentEvents
         }
     }
 
-    private bool Raise(string key, int value, out int before)
+    /// <summary>El valor más alto visto de cada clave, solo de las más recientes.</summary>
+    private sealed class Memory
     {
-        if (!seen.TryGetValue(key, out before))
+        private readonly Dictionary<string, int> seen = [];
+        private readonly Queue<string> order = new();
+
+        /// <returns>Falso si el valor no supera al anterior.</returns>
+        public bool Raise(string key, int value, out int before)
         {
-            order.Enqueue(key);
-            if (order.Count > Capacity)
+            if (!seen.TryGetValue(key, out before))
             {
-                seen.Remove(order.Dequeue());
+                order.Enqueue(key);
+                if (order.Count > Capacity)
+                {
+                    seen.Remove(order.Dequeue());
+                }
             }
+            if (value <= before)
+            {
+                return false;
+            }
+            seen[key] = value;
+            return true;
         }
-        if (value <= before)
-        {
-            return false;
-        }
-        seen[key] = value;
-        return true;
     }
 }

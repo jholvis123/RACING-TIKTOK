@@ -1,5 +1,5 @@
 import { Component, computed, input } from '@angular/core';
-import { LucideCar, LucideEye, LucideFlag, LucideTimer, LucideUsers } from '@lucide/angular';
+import { LucideCar, LucideEye, LucideTimer, LucideUsers } from '@lucide/angular';
 
 import { RaceStatus } from '../../../core/race-snapshot';
 import { formatClock } from './format';
@@ -15,7 +15,7 @@ const STATUS_LABELS: Record<RaceStatus, string> = {
 
 @Component({
   selector: 'app-race-header',
-  imports: [LucideCar, LucideEye, LucideFlag, LucideTimer, LucideUsers],
+  imports: [LucideCar, LucideEye, LucideTimer, LucideUsers],
   templateUrl: './race-header.html',
   styleUrl: './race-header.css',
 })

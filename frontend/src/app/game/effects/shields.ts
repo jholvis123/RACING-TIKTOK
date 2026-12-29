@@ -15,11 +15,15 @@ export class Shields {
   readonly mesh: InstancedMesh<SphereGeometry, ShaderMaterial>;
   private readonly matrix = new Matrix4();
 
-  constructor(color = '#58d8ff') {
+  /** @param strength Con decenas de personas protegidas a la vez, menos brillo deja verlas. */
+  constructor(color = '#58d8ff', strength = 1) {
     this.mesh = new InstancedMesh(
       new SphereGeometry(1, 18, 12),
       new ShaderMaterial({
-        uniforms: { uColor: { value: new Color(color) }, uTime: { value: 0 } },
+        uniforms: {
+          uColor: { value: new Color(color).multiplyScalar(strength) },
+          uTime: { value: 0 },
+        },
         transparent: true,
         depthWrite: false,
         blending: AdditiveBlending,

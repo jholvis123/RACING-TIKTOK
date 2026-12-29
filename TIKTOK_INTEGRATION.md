@@ -36,7 +36,7 @@ El Bridge no usa cookies de sesión, no resuelve verificaciones y no emplea prox
 |---|---|---|
 | Entrada | `JOIN` | TikTok puede no avisar de todas en un LIVE con mucha gente |
 | Nuevo seguidor | `FOLLOW` | |
-| Comentario | `COMMENT` | El texto se descarta |
+| Comentario | `COMMENT` | El texto (hasta 500 caracteres) busca una orden del juego y llega a Luna; no se guarda ni se muestra |
 | Likes | `LIKE` | Solo los de cada aviso. TikTok los agrupa y puede no avisar de todos |
 | Regalo | `GIFT` | En una racha, con el total acumulado |
 | Aviso de público | `JOIN` y número de espectadores | Nombra a los más destacados, no a todos |

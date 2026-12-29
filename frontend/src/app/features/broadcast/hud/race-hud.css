@@ -63,14 +63,14 @@
 
 .gift {
   top: 76cqw;
-  right: 0;
+  right: var(--luna-space);
   left: 0;
 }
 
 .podium {
   top: 37cqw;
-  right: 8cqw;
-  left: 8cqw;
+  right: max(8cqw, var(--luna-space));
+  left: var(--side);
 }
 
 /* Con la cuenta atrás o el podio en pantalla, los regalos se anuncian debajo. */

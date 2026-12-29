@@ -22,6 +22,9 @@ public sealed class Race
 {
     public const double StepSeconds = 0.05;
 
+    /// <summary>Lo que queda de cuenta atrás al ordenar que empiece ya.</summary>
+    public const double LastCallSeconds = 3;
+
     private readonly RaceRules rules;
     private readonly Circuit circuit;
     private readonly Dictionary<PlayerId, RacePlayer> byId = [];
@@ -118,8 +121,14 @@ public sealed class Race
         }
     }
 
+    /// <summary>Abre la cuenta atrás; si ya corre, la deja en los últimos segundos.</summary>
     public void Start()
     {
+        if (Status == RaceStatus.Countdown)
+        {
+            phaseSteps = Math.Max(phaseSteps, (int)Math.Round((PhaseDuration - LastCallSeconds) / StepSeconds));
+            return;
+        }
         if (Status != RaceStatus.Waiting)
         {
             throw new InvalidOperationException("La carrera ya ha comenzado.");
