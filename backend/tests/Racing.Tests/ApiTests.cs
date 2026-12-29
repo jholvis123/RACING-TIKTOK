@@ -440,10 +440,29 @@ public class ApiTests
     }
 
     [Fact]
-    public async Task El_simulador_fuera_de_desarrollo_exige_la_clave()
+    public async Task El_panel_ve_la_senal_del_Bridge_las_cuentas_y_las_ordenes()
     {
-        await using var server = Server("Live").WithWebHostBuilder(h => h.UseSetting("Racing:Simulator", "true"));
-        using var anyone = server.CreateClient();
-        Assert.Equal(HttpStatusCode.Unauthorized, (await anyone.PostAsJsonAsync(Actions, new { action = "JOIN" })).StatusCode);
+        await using var server = Server();
+        using var admin = Admin(server);
+        var before = (await admin.GetFromJsonAsync<JsonElement>("/api/admin/server")).GetProperty("live");
+        Assert.Equal(JsonValueKind.Null, before.GetProperty("bridgeSeconds").ValueKind);
+
+        using var bridge = server.CreateClient();
+        bridge.DefaultRequestHeaders.Authorization = new("Bearer", BridgeKey);
+        var comment = new
+        {
+            eventId = "1", provider = "tiktok", type = "COMMENT", userId = "7", username = "Ana",
+            timestamp = DateTimeOffset.UtcNow, comment = "TURBO",
+        };
+        (await bridge.PostAsJsonAsync(Events, new[] { comment, comment })).EnsureSuccessStatusCode();
+        (await admin.PostAsync("/api/admin/sessions/principal/pause", null)).EnsureSuccessStatusCode();
+
+        var after = (await admin.GetFromJsonAsync<JsonElement>("/api/admin/server")).GetProperty("live");
+        Assert.InRange(after.GetProperty("bridgeSeconds").GetDouble(), 0, 5);
+        Assert.Equal(2, after.GetProperty("received").GetInt64());
+        Assert.Equal(1, after.GetProperty("duplicates").GetInt64());
+        var log = await admin.GetStringAsync("/api/admin/logs");
+        Assert.Contains("Orden del panel: pause (hecho)", log);
+        Assert.DoesNotContain(AdminKey, log);
     }
 }

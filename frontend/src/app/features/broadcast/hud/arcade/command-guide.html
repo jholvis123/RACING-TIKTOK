@@ -1,0 +1,12 @@
+<h2 class="title">Escribe en el chat</h2>
+<ul class="commands">
+  @for (help of page(); track help.command) {
+    <li class="command">
+      <span class="icon"><app-command-icon [command]="help.command" /></span>
+      <span class="text">
+        <strong class="word">{{ help.word }}</strong>
+        <span class="detail">{{ help.text }}</span>
+      </span>
+    </li>
+  }
+</ul>

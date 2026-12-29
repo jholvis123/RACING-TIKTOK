@@ -1,0 +1,30 @@
+/* Solo lo carga el panel: la pantalla del LIVE no necesita Tailwind. */
+@import 'tailwindcss' source('../app/features/panel');
+
+@theme {
+  --color-surface: var(--mat-sys-surface);
+  --color-card: var(--mat-sys-surface-container);
+  --color-raised: var(--mat-sys-surface-container-high);
+  --color-ink: var(--mat-sys-on-surface);
+  --color-soft: var(--mat-sys-on-surface-variant);
+  --color-line: var(--mat-sys-outline-variant);
+  --color-accent: var(--mat-sys-primary);
+  --color-good: #5fd38d;
+  --color-warn: #f0b452;
+  --color-bad: var(--mat-sys-error);
+}
+
+/* La pantalla del LIVE no se desplaza; el panel sí. */
+html,
+body {
+  overflow: auto;
+  background: var(--mat-sys-surface);
+}
+
+@utility card {
+  @apply rounded-2xl bg-card p-4 md:p-5;
+}
+
+@utility heading {
+  @apply mb-3 text-base font-semibold text-ink;
+}

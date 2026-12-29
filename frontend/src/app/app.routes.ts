@@ -8,6 +8,10 @@ export const routes: Routes = [
     path: '',
     loadComponent: () => import('./features/broadcast/broadcast').then((m) => m.Broadcast),
   },
+  {
+    path: 'panel',
+    loadChildren: () => import('./features/panel/panel.routes').then((m) => m.panelRoutes),
+  },
   ...devRoutes,
   { path: '**', redirectTo: '' },
 ];

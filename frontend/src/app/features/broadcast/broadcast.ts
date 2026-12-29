@@ -9,14 +9,19 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { LucidePause } from '@lucide/angular';
 
+import { ArcadeSnapshot } from '../../core/arcade-snapshot';
 import { RaceSnapshot } from '../../core/race-snapshot';
 import { RaceStateSource } from '../../core/race-state-source';
 import { RELOAD_PAGE } from '../../core/reload-page';
-import { RaceRenderer } from '../../game/engine/race-renderer';
+import { GameRenderer } from '../../game/engine/game-renderer';
 import { parseRenderOptions } from '../../game/engine/render-options';
+import { ArcadeHud } from './hud/arcade/arcade-hud';
 import { RaceHud } from './hud/race-hud';
 import { Rehearsal } from './rehearsal/rehearsal';
+import { LunaCorner } from './stage/luna-corner';
+import { VotePanel } from './stage/vote-panel';
 
 /** Margen para que el navegador recupere la tarjeta gráfica. */
 export const RELOAD_DELAY_MS = 5000;
@@ -24,12 +29,13 @@ export const RELOAD_DELAY_MS = 5000;
 /** Pantalla que se transmite en el LIVE: solo dibuja el estado que recibe. */
 @Component({
   selector: 'app-broadcast',
-  imports: [RaceHud, Rehearsal],
+  imports: [ArcadeHud, LucidePause, LunaCorner, RaceHud, Rehearsal, VotePanel],
   templateUrl: './broadcast.html',
   styleUrl: './broadcast.css',
 })
 export class Broadcast {
   protected readonly snapshot = signal<RaceSnapshot | null>(null);
+  protected readonly round = signal<ArcadeSnapshot | null>(null);
   /** `?ensayo=si`: medidas para preparar el LIVE. */
   protected readonly rehearsing =
     new URLSearchParams(globalThis.location.search).get('ensayo') === 'si';
@@ -38,10 +44,17 @@ export class Broadcast {
 
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly source = inject(RaceStateSource);
+  protected readonly stage = this.source.stage;
+  protected readonly game = computed(() => this.stage()?.game ?? 'RACING');
+  /** Si Luna no responde, su hueco se retira: un marco con un error se vería en el LIVE. */
+  protected readonly luna = computed(() => {
+    const stage = this.stage();
+    return stage?.luna === 'CONNECTED' ? stage.lunaScreen : null;
+  });
   private readonly problem = signal<string | null>(null);
   private readonly destroyRef = inject(DestroyRef);
   private readonly reload = inject(RELOAD_PAGE);
-  private renderer: RaceRenderer | null = null;
+  private renderer: GameRenderer | null = null;
 
   constructor() {
     afterNextRender(() => this.startScene());
@@ -49,12 +62,12 @@ export class Broadcast {
 
   private startScene(): void {
     const canvas = this.canvas().nativeElement;
-    let renderer: RaceRenderer;
+    let renderer: GameRenderer;
     try {
-      renderer = new RaceRenderer(canvas, parseRenderOptions(globalThis.location.search));
+      renderer = new GameRenderer(canvas, parseRenderOptions(globalThis.location.search));
     } catch (error) {
       console.error('No se pudo iniciar la escena 3D', error);
-      this.reloadSoon('Este navegador no puede mostrar la carrera en 3D');
+      this.reloadSoon('Este navegador no puede mostrar el juego en 3D');
       return;
     }
     this.renderer = renderer;
@@ -67,6 +80,12 @@ export class Broadcast {
     renderer.resize(canvas.clientWidth, canvas.clientHeight);
     renderer.start();
 
+    this.source.arcade$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((round) => {
+      if (round.game === this.game()) {
+        renderer.showArcade(round);
+        this.round.set(round);
+      }
+    });
     this.source.snapshots$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (snapshot) => this.receive(renderer, snapshot),
       error: (error: unknown) => {
@@ -93,18 +112,21 @@ export class Broadcast {
   }
 
   private statusMessage(): string | null {
-    const snapshot = this.snapshot();
+    const isRace = this.game() === 'RACING';
+    const players = isRace ? this.snapshot()?.racers : this.round()?.fighters;
     if (this.source.denied()) {
       return 'Sin acceso: revisa la clave del enlace';
     }
     if (!this.source.connected()) {
-      return snapshot ? 'Recuperando la conexión' : 'Conectando con la carrera';
+      return players ? 'Recuperando la conexión' : 'Conectando con el juego';
     }
-    return snapshot?.racers.length ? null : 'Esperando a los primeros corredores';
+    return players?.length ? null : 'Escribe JUGAR en el chat para entrar';
   }
 
-  private receive(renderer: RaceRenderer, snapshot: RaceSnapshot): void {
-    renderer.push(snapshot);
-    this.snapshot.set(snapshot);
+  private receive(renderer: GameRenderer, snapshot: RaceSnapshot): void {
+    if (this.game() === 'RACING') {
+      renderer.showRace(snapshot);
+      this.snapshot.set(snapshot);
+    }
   }
 }

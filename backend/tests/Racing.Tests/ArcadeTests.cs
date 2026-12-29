@@ -110,7 +110,7 @@ public class ArcadeTests(ITestOutputHelper output)
     [InlineData(GameKind.Arena, 200)]
     public void Una_partida_completa_siempre_termina_con_resultado(GameKind game, int players)
     {
-        var settings = new GameSettings { CountdownSeconds = 1 };
+        var settings = new GameSettings { CountdownSeconds = 1, RoundSeconds = game == GameKind.Zombies ? 420 : 240 };
         foreach (var every in new[] { 0.0, 15, 5 })
         {
             var session = Create(game, settings, players);

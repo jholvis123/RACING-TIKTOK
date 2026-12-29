@@ -141,9 +141,16 @@ def test_username_falls_back_and_time_accepts_seconds() -> None:
     assert normalized.timestamp == datetime.fromtimestamp(SECONDS, UTC)
 
 
-def test_comment_text_is_never_forwarded() -> None:
-    event = tiktok_source._normalize(build(CommentEvent, content="secreto"), EventType.COMMENT)
-    assert event and "secreto" not in str(event.to_json())
+def test_comment_text_travels_trimmed_and_capped() -> None:
+    event = tiktok_source.normalize_comment(build(CommentEvent, content="  ¡TURBO! "))
+    assert event and event.to_json()["comment"] == "¡TURBO!"
+    event = tiktok_source.normalize_comment(build(CommentEvent, content="a" * 2000))
+    assert event and event.comment and len(event.comment) == 500
+
+
+def test_a_comment_without_text_still_counts() -> None:
+    event = tiktok_source.normalize_comment(build(CommentEvent, content="  "))
+    assert event and event.type == EventType.COMMENT and "comment" not in event.to_json()
 
 
 def test_signer_certificate_is_verified_and_receives_the_key() -> None:

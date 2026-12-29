@@ -10,11 +10,12 @@ class FakeConnection {
   start = vi.fn(async () => void (this.state = HubConnectionState.Connected));
   stop = vi.fn(async () => undefined);
   invoke = vi.fn(async () => ({ raceId: 'inicial' }));
-  handler: (snapshot: unknown) => void = () => undefined;
+  readonly handlers = new Map<string, (message: unknown) => void>();
+  handler = (snapshot: unknown) => this.handlers.get('RaceUpdated')?.(snapshot);
   reconnecting = () => undefined as void;
   reconnected = () => undefined as void;
   closed = () => undefined as void;
-  on = (_: string, handler: (snapshot: unknown) => void) => (this.handler = handler);
+  on = (name: string, handler: (message: unknown) => void) => this.handlers.set(name, handler);
   onreconnecting = (callback: () => void) => (this.reconnecting = callback);
   onreconnected = (callback: () => void) => (this.reconnected = callback);
   onclose = (callback: () => void) => (this.closed = callback);
@@ -56,6 +57,19 @@ describe('SignalRRaceSource', () => {
     expect(source.connected()).toBe(true);
   });
 
+  it('reparte cada mensaje a su juego por una sola conexión', async () => {
+    const rounds: string[] = [];
+    source.arcade$.subscribe(({ roundId }) => rounds.push(roundId));
+    subscribe();
+    await vi.advanceTimersByTimeAsync(0);
+    connection.handlers.get('StageUpdated')?.({ game: 'ZOMBIES' });
+    connection.handlers.get('ArcadeUpdated')?.({ roundId: 'p1' });
+    expect(source.stage()?.game).toBe('ZOMBIES');
+    expect(rounds).toEqual(['p1']);
+    expect(received).toEqual(['inicial']);
+    expect(connection.start).toHaveBeenCalledOnce();
+  });
+
   it('reintenta si el servidor aún no está disponible', async () => {
     connection.start.mockRejectedValueOnce(new Error('apagado'));
     subscribe();
@@ -84,7 +98,7 @@ describe('SignalRRaceSource', () => {
     expect(source.connected()).toBe(false);
     connection.reconnected();
     await vi.advanceTimersByTimeAsync(0);
-    expect(connection.invoke).toHaveBeenCalledTimes(2);
+    expect(connection.invoke).toHaveBeenCalledTimes(4);
     expect(received).toEqual(['inicial', 'inicial']);
     expect(source.connected()).toBe(true);
   });

@@ -17,6 +17,10 @@ const RESTART_DISTANCE = 30;
 const BRAKING_THRESHOLD = 4;
 /** Radianes que el coche cruza la trasera al derrapar. */
 const DRIFT_ANGLE = 0.2;
+const JUMP_HEIGHT = 1.7;
+/** Radianes por segundo de un trompo. */
+const SPIN_RATE = 9;
+const TURN = Math.PI * 2;
 const UP = new Vector3(0, 1, 0);
 
 const clamp = (value: number, limit: number) => Math.max(-limit, Math.min(limit, value));
@@ -25,6 +29,8 @@ export interface RacerMotion {
   readonly distance: number;
   readonly speed: number;
   readonly boosting: boolean;
+  readonly airborne?: boolean;
+  readonly spinning?: boolean;
 }
 
 /** Movimiento suavizado de un jugador. No contiene mallas: de dibujarlo se ocupa la flota. */
@@ -52,6 +58,9 @@ export class RacerView implements VehiclePose, TrailSource {
   private readonly left = new Vector3();
   private readonly nose = new Vector3();
   private yaw = 0;
+  /** Metros sobre la pista durante un salto. */
+  private lift = 0;
+  private spin = 0;
   /** Separación lateral en cada uno de los últimos metros. */
   private readonly lateralHistory = new Float32Array(TURBO.trailLength + 2);
   private lateral = 0;
@@ -99,6 +108,8 @@ export class RacerView implements VehiclePose, TrailSource {
     const curvature = path.curvatureAt(distance);
     this.skid = damp(this.skid, skidLevel(motion.speed, curvature), 7, dt);
     this.yaw = damp(this.yaw, Math.sign(curvature) * this.skid * DRIFT_ANGLE, 5, dt);
+    this.lift = damp(this.lift, motion.airborne ? JUMP_HEIGHT : 0, motion.airborne ? 6 : 9, dt);
+    this.spin = motion.spinning ? this.spin + SPIN_RATE * dt : damp(this.spin % TURN, 0, 6, dt);
     this.place(slide);
     // Al derrapar se contravolantea.
     this.steering = clamp(curvature * 6 - slide * 2 - this.yaw * 1.5, 0.4);
@@ -112,9 +123,10 @@ export class RacerView implements VehiclePose, TrailSource {
   private place(slide: number): void {
     const { position, tangent, right } = this.frame;
     this.position.copy(position).addScaledVector(right, this.lateral);
+    this.position.y += this.lift;
     this.heading.copy(tangent).addScaledVector(right, slide).normalize();
     // La cámara sigue el rumbo; el morro apunta al interior de la curva.
-    this.nose.copy(this.heading).applyAxisAngle(UP, this.yaw);
+    this.nose.copy(this.heading).applyAxisAngle(UP, this.yaw + this.spin);
     this.left.crossVectors(UP, this.nose);
     this.base.makeBasis(this.left, UP, this.nose).setPosition(this.position);
     this.rear.copy(this.position).addScaledVector(this.nose, -REAR_OFFSET);

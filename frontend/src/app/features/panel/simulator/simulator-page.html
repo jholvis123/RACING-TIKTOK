@@ -1,0 +1,100 @@
+<p class="mb-4 max-w-prose text-soft">
+  Estas personas son ficticias y salen como «demo». No lo uses durante un LIVE: aparecerían en
+  pantalla.
+</p>
+<div class="grid items-start gap-4 lg:grid-cols-2">
+  <section class="card">
+    <h2 class="heading">Público</h2>
+    <p class="mb-2 text-soft">Entran a la vez:</p>
+    <div class="mb-4 flex flex-wrap gap-2">
+      @for (crowd of crowds; track crowd) {
+        <button matButton="tonal" (click)="send({ action: 'JOIN', count: crowd })">
+          {{ crowd }}
+        </button>
+      }
+    </div>
+    <mat-slide-toggle
+      [checked]="isAuto()"
+      (change)="send({ action: $event.checked ? 'AUTO_ON' : 'AUTO_OFF' })"
+      >Participan solas, como en un LIVE</mat-slide-toggle
+    >
+    <div class="mt-4 flex flex-wrap gap-2">
+      <button matButton="tonal" (click)="send({ action: 'ORDERS', count: 20 })">20 órdenes</button>
+      <button matButton="tonal" (click)="send({ action: 'LIKE', count: 50 })">50 me gusta</button>
+      <button matButton="tonal" (click)="send({ action: 'FOLLOW' })">Seguir</button>
+      <button matButton="tonal" (click)="send({ action: 'LEAVE' })">Salir</button>
+      <button matButton="tonal" (click)="send({ action: 'RECONNECT' })">Reconectar</button>
+      <button matButton="tonal" (click)="send({ action: 'REPEAT_LAST' })">Repetir el último</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 class="heading">Regalo</h2>
+    <div class="flex flex-wrap items-start gap-3">
+      <mat-form-field>
+        <mat-label>Regalo</mat-label>
+        <mat-select [value]="giftId()" (selectionChange)="giftId.set($event.value)">
+          @for (gift of gifts(); track gift.id) {
+            <mat-option [value]="gift.id">{{ gift.name }} ({{ gift.diamonds }})</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field class="w-28">
+        <mat-label>Cantidad</mat-label>
+        <input
+          matInput
+          type="number"
+          min="1"
+          max="200"
+          [ngModel]="giftCount()"
+          (ngModelChange)="giftCount.set($event)"
+        />
+      </mat-form-field>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <button
+        matButton="filled"
+        (click)="send({ action: 'GIFT', giftId: giftId(), count: giftCount() })"
+      >
+        Enviar regalos
+      </button>
+      <button
+        matButton="tonal"
+        (click)="send({ action: 'STREAK', giftId: giftId(), count: giftCount() })"
+      >
+        Enviar como racha
+      </button>
+    </div>
+  </section>
+
+  <form class="card" (ngSubmit)="write()">
+    <h2 class="heading">Comentario</h2>
+    <div class="flex flex-wrap items-start gap-3">
+      <mat-form-field class="grow">
+        <mat-label>Texto</mat-label>
+        <input
+          matInput
+          name="text"
+          maxlength="150"
+          autocomplete="off"
+          [ngModel]="text()"
+          (ngModelChange)="text.set($event)"
+        />
+        <mat-hint>TURBO, ATACAR, CORRER, o algo para Luna</mat-hint>
+      </mat-form-field>
+      <button matButton="filled" class="mt-1" [disabled]="!text().trim()">Enviar</button>
+    </div>
+  </form>
+
+  <section class="card">
+    <h2 class="heading">Último envío</h2>
+    @if (last(); as report) {
+      <p>{{ report.sent }} sucesos enviados</p>
+      @for (line of outcomes(); track line) {
+        <p class="text-soft">{{ line }}</p>
+      }
+    } @else {
+      <p class="text-soft">Aquí verás qué hizo el juego con cada envío.</p>
+    }
+  </section>
+</div>

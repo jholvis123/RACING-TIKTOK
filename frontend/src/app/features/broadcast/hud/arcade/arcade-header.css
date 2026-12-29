@@ -1,0 +1,149 @@
+:host {
+  display: grid;
+  gap: 1.4cqw;
+}
+
+.row {
+  display: flex;
+  align-items: stretch;
+  gap: 1.6cqw;
+}
+
+.panel {
+  display: flex;
+  align-items: center;
+  gap: 1.8cqw;
+  padding: 1.6cqw 2.6cqw;
+  border-radius: 2.4cqw;
+  background: var(--hud-panel);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+}
+
+.names {
+  min-width: 0;
+}
+
+.name,
+.status {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name {
+  font-size: 4cqw;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.status {
+  color: var(--hud-muted);
+  font-size: 2.8cqw;
+  font-weight: 600;
+}
+
+.icon {
+  flex: none;
+  width: 4.8cqw;
+  height: 4.8cqw;
+  color: var(--hud-accent);
+}
+
+.small {
+  flex: none;
+  width: 3.8cqw;
+  height: 3.8cqw;
+  color: var(--hud-accent);
+}
+
+.time {
+  font-size: 5.4cqw;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.urgent {
+  background: #c8102e;
+}
+
+.urgent .icon {
+  color: inherit;
+}
+
+.people {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0.3cqw 1.4cqw;
+  margin: 0;
+  font-size: 3.6cqw;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.people dt {
+  display: flex;
+}
+
+.people dd {
+  margin: 0;
+}
+
+.gauge {
+  gap: 1.8cqw;
+  padding: 1.2cqw 2.6cqw;
+}
+
+.base {
+  color: #3affa0;
+}
+
+.bar {
+  flex: 1;
+  height: 2.4cqw;
+  overflow: hidden;
+  border-radius: 1.2cqw;
+  background: rgb(255 255 255 / 16%);
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #18c878, #6affc0);
+  transition: width 300ms ease-out;
+}
+
+.fill.low {
+  background: linear-gradient(90deg, #e01a2e, #ff7a4a);
+}
+
+.value {
+  display: flex;
+  align-items: center;
+  gap: 0.8cqw;
+  font-size: 3.2cqw;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.waves {
+  display: flex;
+  gap: 0.7cqw;
+}
+
+.waves i {
+  width: 1.7cqw;
+  height: 1.7cqw;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 22%);
+}
+
+.waves .reached {
+  background: #ff5a3a;
+}

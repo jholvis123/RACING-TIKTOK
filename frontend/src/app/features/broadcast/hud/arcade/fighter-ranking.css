@@ -1,0 +1,109 @@
+:host {
+  --row-height: 6.4cqw;
+  --row-step: 7.2cqw;
+}
+
+.rows {
+  position: relative;
+  height: calc(var(--rows) * var(--row-step));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Cada fila se desplaza a su puesto, así los adelantamientos se ven. */
+.row {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 1.4cqw;
+  height: var(--row-height);
+  padding: 0 1.8cqw;
+  border-radius: 1.6cqw;
+  background: var(--hud-panel);
+  font-size: 3.2cqw;
+  font-weight: 700;
+  transform: translateY(calc(var(--index) * var(--row-step)));
+  transition: transform 350ms ease-out;
+}
+
+.leader {
+  background: linear-gradient(90deg, rgb(178 118 0 / 92%), var(--hud-panel));
+}
+
+.out {
+  opacity: 0.55;
+}
+
+.down {
+  background: linear-gradient(90deg, rgb(170 20 40 / 92%), var(--hud-panel));
+}
+
+.position {
+  width: 3cqw;
+  font-weight: 900;
+  text-align: center;
+}
+
+.color {
+  flex: none;
+  width: 1.1cqw;
+  height: 3.8cqw;
+  border-radius: 0.6cqw;
+}
+
+.who {
+  display: grid;
+  flex: 1;
+  gap: 0.5cqw;
+  min-width: 0;
+  line-height: 1.1;
+}
+
+.username {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.health {
+  height: 0.9cqw;
+  overflow: hidden;
+  border-radius: 0.5cqw;
+  background: rgb(255 255 255 / 18%);
+}
+
+.health i {
+  display: block;
+  height: 100%;
+  background: #4ee06a;
+  transition: width 250ms ease-out;
+}
+
+.mark {
+  flex: none;
+  width: 3.6cqw;
+  height: 3.6cqw;
+}
+
+.gift {
+  color: #ffd60a;
+}
+
+.bot {
+  color: var(--hud-muted);
+}
+
+.score {
+  display: flex;
+  align-items: center;
+  gap: 0.6cqw;
+  font-variant-numeric: tabular-nums;
+}
+
+.swords {
+  width: 3cqw;
+  height: 3cqw;
+  color: var(--hud-muted);
+}

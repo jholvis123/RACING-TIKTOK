@@ -1,0 +1,93 @@
+<div class="mb-4 flex flex-wrap items-center gap-3">
+  <mat-button-toggle-group
+    aria-label="Juego"
+    hideSingleSelectionIndicator
+    [value]="filter()"
+    (change)="load($event.value)"
+  >
+    <mat-button-toggle [value]="null">Todos</mat-button-toggle>
+    @for (game of games; track game.id) {
+      <mat-button-toggle [value]="game.id">{{ game.name }}</mat-button-toggle>
+    }
+  </mat-button-toggle-group>
+  <button matButton (click)="load(filter())">Actualizar</button>
+</div>
+
+<div class="grid items-start gap-4 lg:grid-cols-[2fr_1fr]">
+  <section class="card">
+    <h2 class="heading">Partidas</h2>
+    @if (rounds(); as list) {
+      <ul>
+        @for (round of list; track round.id) {
+          <li class="border-t border-line first:border-t-0">
+            <button
+              type="button"
+              class="grid w-full cursor-pointer grid-cols-[7rem_1fr] gap-x-4 rounded-lg px-2 py-2 text-left hover:bg-raised sm:grid-cols-[7rem_11rem_1fr_auto]"
+              [attr.aria-expanded]="opened() === round.id"
+              (click)="open(round)"
+            >
+              <span class="text-soft tabular-nums">{{
+                round.finishedAt | date: 'dd/MM HH:mm'
+              }}</span>
+              <span>{{ nameOf(round.game) }} {{ round.number }}</span>
+              <span class="truncate max-sm:col-start-2">{{ resultOf(round) }}</span>
+              <span class="text-soft max-sm:col-start-2"
+                >{{ round.participants }} participantes</span
+              >
+            </button>
+            @if (opened() === round.id) {
+              <ol class="mb-2 grid gap-x-6 px-2 pb-2 sm:grid-cols-2">
+                @for (row of standings(); track row.position) {
+                  <li class="flex gap-3 py-0.5">
+                    <span class="w-6 text-right text-soft tabular-nums">{{ row.position }}</span>
+                    <span class="grow truncate">{{ row.username }}</span>
+                    <span class="tabular-nums">{{ row.score }}</span>
+                  </li>
+                }
+              </ol>
+            }
+          </li>
+        } @empty {
+          <li class="text-soft">Aún no hay partidas guardadas.</li>
+        }
+      </ul>
+    }
+  </section>
+
+  <div class="grid gap-4">
+    <section class="card">
+      <h2 class="heading">Por juego</h2>
+      @if (hasStats()) {
+        <dl class="grid gap-3">
+          @for (game of stats()!.games; track game.game) {
+            <div>
+              <dt>{{ nameOf(game.game) }}</dt>
+              <dd class="text-soft">
+                {{ game.rounds }} partidas, {{ game.participants }} participaciones
+                @if (game.game === 'ZOMBIES') {
+                  , {{ game.teamWins }} ganadas por el equipo
+                }
+              </dd>
+            </div>
+          }
+        </dl>
+      } @else {
+        <p class="text-soft">Se llena al terminar la primera partida.</p>
+      }
+    </section>
+
+    <section class="card">
+      <h2 class="heading">Quién gana más</h2>
+      <ol>
+        @for (player of stats()?.top ?? []; track player.username) {
+          <li class="flex justify-between gap-4 py-0.5">
+            <span class="truncate">{{ player.username }}</span>
+            <span class="shrink-0 text-soft">{{ player.wins }} de {{ player.rounds }}</span>
+          </li>
+        } @empty {
+          <li class="text-soft">Nadie todavía.</li>
+        }
+      </ol>
+    </section>
+  </div>
+</div>

@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 
 import { TrackPath } from './track-path';
+import { ThemeName } from '../theme/theme';
 
 /** Puntos (x, z) en metros. El primero es la línea de salida, a media recta principal. */
 const NIGHT_POINTS: readonly (readonly [number, number])[] = [
@@ -30,6 +31,7 @@ export type CircuitId = 'ciudad' | 'desierto' | 'montana' | 'nocturno' | 'autopi
 export interface CircuitDefinition {
   readonly id: CircuitId;
   readonly name: string;
+  readonly theme: ThemeName;
   readonly points: readonly (readonly [number, number])[];
 }
 
@@ -44,18 +46,53 @@ function loop(
   const count = 22;
   return Array.from({ length: count }, (_, i) => {
     const angle = (i / count) * Math.PI * 2;
-    const bulge = waves.reduce((sum, [n, size, turn]) => sum + size * Math.cos(n * angle + turn), 0);
+    const bulge = waves.reduce(
+      (sum, [n, size, turn]) => sum + size * Math.cos(n * angle + turn),
+      0,
+    );
     return [Math.cos(angle) * (width + bulge), Math.sin(angle) * (height + bulge)] as const;
   });
 }
 
 /** En el orden en que se corren. */
 export const CIRCUITS: readonly CircuitDefinition[] = [
-  { id: 'ciudad', name: 'Ciudad Futurista', points: loop(205, 165, [[3, 26, 0.4], [5, 7, 1]]) },
-  { id: 'desierto', name: 'Desierto', points: loop(235, 150, [[2, 24, 1.1], [4, 17, 0.2]]) },
-  { id: 'montana', name: 'Las Montañas', points: loop(190, 180, [[4, 25, 0.9], [3, 15, 2]]) },
-  { id: 'nocturno', name: 'Circuito Nocturno', points: NIGHT_POINTS },
-  { id: 'autopista', name: 'Autopista del Futuro', points: loop(255, 175, [[2, 18, 0.3], [3, 11, 1.4]]) },
+  {
+    id: 'ciudad',
+    name: 'Ciudad Futurista',
+    theme: 'neon',
+    points: loop(205, 165, [
+      [3, 26, 0.4],
+      [5, 7, 1],
+    ]),
+  },
+  {
+    id: 'desierto',
+    name: 'Desierto',
+    theme: 'desierto',
+    points: loop(235, 150, [
+      [2, 24, 1.1],
+      [4, 17, 0.2],
+    ]),
+  },
+  {
+    id: 'montana',
+    name: 'Las Montañas',
+    theme: 'montana',
+    points: loop(190, 180, [
+      [4, 25, 0.9],
+      [3, 15, 2],
+    ]),
+  },
+  { id: 'nocturno', name: 'Circuito Nocturno', theme: 'noche', points: NIGHT_POINTS },
+  {
+    id: 'autopista',
+    name: 'Autopista del Futuro',
+    theme: 'atardecer',
+    points: loop(255, 175, [
+      [2, 18, 0.3],
+      [3, 11, 1.4],
+    ]),
+  },
 ];
 
 export function findCircuit(id: string | null | undefined): CircuitDefinition {

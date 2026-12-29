@@ -33,8 +33,14 @@ public static class EventEndpoints
 
     public static void MapEvents(this IEndpointRouteBuilder app)
     {
-        app.MapPost("/api/sessions/{sessionId}/events", Receive).RequireAuthorization(KeyAccess.Bridge);
-        app.MapPut("/api/sessions/{sessionId}/audience", SetAudience).RequireAuthorization(KeyAccess.Bridge);
+        var bridge = app.MapGroup("/api/sessions/{sessionId}").RequireAuthorization(KeyAccess.Bridge);
+        bridge.AddEndpointFilter((context, next) =>
+        {
+            context.HttpContext.RequestServices.GetRequiredService<LiveMonitor>().BridgeSeen();
+            return next(context);
+        });
+        bridge.MapPost("/events", Receive);
+        bridge.MapPut("/audience", SetAudience);
     }
 
     private static IResult SetAudience(string sessionId, AudienceRequest audience, GameRegistry sessions)

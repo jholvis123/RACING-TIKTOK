@@ -8,6 +8,8 @@ const scalar = (value: number): IUniform<number> => ({ value });
 /** Uniformes del ambiente, compartidos por todos los shaders de la escena. */
 export function createThemeUniforms(theme: Theme) {
   return {
+    /** Segundos de escena, para lo que se mueve en un shader. */
+    uTime: scalar(0),
     uSun: { value: new Vector3(...theme.sunDirection).normalize() },
     uZenith: color(theme.zenith),
     uMiddleSky: color(theme.middleSky),

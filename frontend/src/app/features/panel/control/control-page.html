@@ -1,0 +1,149 @@
+@let now = view();
+<div class="grid gap-4 lg:grid-cols-[2fr_1fr]">
+  <section class="card">
+    <h2 class="heading">Juego</h2>
+    <div class="grid gap-2 sm:grid-cols-3" role="group" aria-label="Elegir juego">
+      @for (game of games; track game.id) {
+        <button
+          type="button"
+          class="cursor-pointer rounded-xl border-2 bg-raised px-4 py-3 text-left font-semibold transition-colors hover:border-accent"
+          [class.border-accent]="game.id === now.game"
+          [class.border-transparent]="game.id !== now.game"
+          [attr.aria-pressed]="game.id === now.game"
+          (click)="select(game.id)"
+        >
+          {{ game.name }}
+          <span class="block text-xs font-normal text-soft">
+            {{ game.id === now.game ? 'En pantalla' : 'Cambiar a este' }}
+          </span>
+        </button>
+      }
+    </div>
+
+    <div class="mt-6 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+      <p class="text-2xl font-semibold">{{ now.statusName }}</p>
+      @if (now.status !== 'WAITING') {
+        <p class="text-2xl text-soft tabular-nums">{{ now.clock }}</p>
+      }
+      <p class="text-soft">{{ now.participants }} participantes</p>
+    </div>
+
+    <div class="mt-4 flex flex-wrap gap-2">
+      @if (now.status === 'WAITING' || now.status === 'COUNTDOWN') {
+        <button matButton="filled" (click)="order('start')">
+          <svg lucidePlay class="mr-2 inline size-4"></svg>Iniciar ya
+        </button>
+      }
+      @if (now.paused) {
+        <button matButton="filled" (click)="order('resume')">
+          <svg lucidePlay class="mr-2 inline size-4"></svg>Reanudar
+        </button>
+      } @else {
+        <button matButton="tonal" (click)="order('pause')">
+          <svg lucidePause class="mr-2 inline size-4"></svg>Pausar
+        </button>
+      }
+      <button matButton="tonal" [disabled]="!now.isRunning" (click)="order('finish')">
+        <svg lucideFlag class="mr-2 inline size-4"></svg>Terminar
+      </button>
+      <button matButton="tonal" (click)="order('restart')">
+        <svg lucideRotateCcw class="mr-2 inline size-4"></svg>Reiniciar
+      </button>
+      <button matButton="tonal" [disabled]="!!now.stage.vote" (click)="order('vote')">
+        <svg lucideListChecks class="mr-2 inline size-4"></svg>
+        Votar el siguiente juego
+      </button>
+    </div>
+    @if (now.stage.vote; as vote) {
+      <p class="mt-3 text-soft">
+        Votación abierta:
+        @for (option of vote.options; track option.number) {
+          <span class="mr-3 text-ink"
+            >{{ option.number }}. {{ option.votes }}
+            {{ option.votes === 1 ? 'voto' : 'votos' }}</span
+          >
+        }
+      </p>
+    }
+  </section>
+
+  <section class="card">
+    <h2 class="heading">Durante la partida</h2>
+    @if (now.isArcade) {
+      <div class="mb-4 flex flex-wrap gap-2">
+        <button matButton="tonal" [disabled]="!now.isRunning" (click)="trigger('SUPPLIES')">
+          <svg lucidePackageOpen class="mr-2 inline size-4"></svg>Suministros
+        </button>
+        <button matButton="tonal" [disabled]="!now.isRunning" (click)="trigger('DANGER')">
+          <svg lucideTriangleAlert class="mr-2 inline size-4"></svg>Peligro
+        </button>
+      </div>
+      <mat-slide-toggle
+        [checked]="now.lunaEvents"
+        (change)="setOptions({ lunaEvents: $event.checked })"
+        >Animar solo los ratos tranquilos</mat-slide-toggle
+      >
+      <p class="mt-2 text-soft">
+        Si la partida se calma, llegan suministros y Luna lo anuncia. Lo decide el juego.
+      </p>
+    } @else {
+      <mat-form-field class="w-full">
+        <mat-label>Circuito</mat-label>
+        <mat-select [value]="now.circuit" (selectionChange)="setOptions({ circuit: $event.value })">
+          <mat-option [value]="null">Van rotando</mat-option>
+          @for (circuit of now.circuits; track circuit.id) {
+            <mat-option [value]="circuit.id">{{ circuit.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <p class="text-soft">El cambio vale desde la próxima carrera.</p>
+    }
+  </section>
+
+  <section class="card">
+    <h2 class="heading">Participantes</h2>
+    @if (players().length) {
+      <div class="max-h-96 overflow-auto">
+        <table class="w-full text-left">
+          <thead class="sticky top-0 bg-card text-soft">
+            <tr>
+              <th class="w-12 py-2 font-normal">Puesto</th>
+              <th class="py-2 pl-4 font-normal">Nombre</th>
+              <th class="py-2 font-normal">Estado</th>
+              <th class="py-2 pr-2 text-right font-normal">Puntos</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (player of players(); track player.username + $index) {
+              <tr class="border-t border-line">
+                <td class="py-1.5 tabular-nums">{{ player.position }}</td>
+                <td class="max-w-48 truncate py-1.5 pl-4">
+                  {{ player.username }}
+                  @if (player.bot) {
+                    <span class="text-soft">automático</span>
+                  }
+                </td>
+                <td class="py-1.5 text-soft">{{ statusOf(player) }}</td>
+                <td class="py-1.5 pr-2 text-right tabular-nums">{{ player.score }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="text-soft">Aún no hay nadie. Se entra escribiendo JUGAR o con cualquier regalo.</p>
+    }
+  </section>
+
+  <section class="card">
+    <h2 class="heading">Servidor</h2>
+    <dl class="grid gap-2">
+      @for (figure of figures(); track figure.name) {
+        <div class="flex justify-between gap-4">
+          <dt class="text-soft">{{ figure.name }}</dt>
+          <dd class="tabular-nums">{{ figure.value }}</dd>
+        </div>
+      }
+    </dl>
+  </section>
+</div>

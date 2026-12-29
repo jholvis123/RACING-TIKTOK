@@ -40,6 +40,9 @@ public sealed class SimulatorService(GameRegistry sessions, LiveEventIngestor in
 
     private readonly ConcurrentDictionary<string, SimulatedSession> simulated = new();
 
+    /// <summary>Sesiones cuyo público participa solo.</summary>
+    public IEnumerable<string> Automatic => simulated.Where(s => s.Value.Auto).Select(s => s.Key).Order();
+
     /// <exception cref="InvalidOperationException">El estado de la carrera no permite la orden.</exception>
     public SimulatorReport Execute(GameHost session, SimulatorRequest request)
     {

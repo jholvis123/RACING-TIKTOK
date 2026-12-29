@@ -5,6 +5,9 @@ import { LiveEvent } from '../../../core/race-snapshot';
 import { GiftQueue } from './gift-queue';
 import { HUD } from './hud-config';
 
+/** Lo que consigue quien envía un regalo grande. */
+export type GiftRewards = Readonly<Record<'BIG' | 'LEGENDARY', string>>;
+
 /** Anuncia los regalos de uno en uno. */
 @Component({
   selector: 'app-gift-banner',
@@ -14,6 +17,11 @@ import { HUD } from './hud-config';
 })
 export class GiftBanner {
   readonly events = input.required<readonly LiveEvent[]>();
+
+  readonly rewards = input<GiftRewards>({
+    BIG: 'La cámara te sigue',
+    LEGENDARY: 'Coche dorado',
+  });
 
   protected readonly current = signal<LiveEvent | null>(null);
   protected readonly tier = computed(() => this.current()?.gift?.tier ?? 'NORMAL');

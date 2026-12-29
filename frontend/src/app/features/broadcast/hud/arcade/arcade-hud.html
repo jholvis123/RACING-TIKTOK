@@ -1,0 +1,36 @@
+@let state = snapshot();
+<app-arcade-header class="header" [snapshot]="state" />
+@if (state.status === 'FINISHED') {
+  @if (state.won !== null) {
+    <p class="outcome" [class.lost]="!state.won">
+      @if (state.won) {
+        <svg lucideShieldCheck aria-hidden="true"></svg>¡La base resiste!
+      } @else {
+        <svg lucideSkull aria-hidden="true"></svg>La base ha caído
+      }
+    </p>
+  }
+  @if (state.fighters.length > 0) {
+    <app-podium
+      class="podium"
+      [class.below]="state.won !== null"
+      [title]="podiumTitle()"
+      [racers]="state.fighters"
+    />
+  }
+} @else {
+  <app-fighter-ranking class="ranking" [game]="state.game" [fighters]="state.fighters" />
+  <app-command-guide class="guide" [game]="state.game" />
+}
+@if (state.status === 'COUNTDOWN') {
+  <app-countdown class="countdown" [remainingSeconds]="state.remainingSeconds" />
+}
+@if (alert(); as news) {
+  @for (item of [news]; track item) {
+    <div class="alert" role="status" [attr.data-tone]="item.tone">
+      <strong>{{ item.title }}</strong>
+      <span>{{ item.detail }}</span>
+    </div>
+  }
+}
+<app-gift-banner class="gift" [events]="state.recentEvents" [rewards]="rewards()" />

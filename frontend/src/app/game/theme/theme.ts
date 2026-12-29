@@ -1,4 +1,5 @@
-export type ThemeName = 'atardecer' | 'noche' | 'dia';
+export type ThemeName =
+  'atardecer' | 'noche' | 'dia' | 'neon' | 'desierto' | 'montana' | 'horda' | 'isla';
 
 /** Un ambiente es solo datos: ni la pista ni los coches saben cuál está activo. */
 export interface Theme {
@@ -46,7 +47,7 @@ export interface Theme {
 
 export const DEFAULT_THEME: ThemeName = 'atardecer';
 
-export const THEMES: Readonly<Record<ThemeName, Theme>> = {
+const BASE = {
   atardecer: {
     sunDirection: [-0.5, 0.17, 0.85],
     zenith: '#1c2560',
@@ -169,6 +170,112 @@ export const THEMES: Readonly<Record<ThemeName, Theme>> = {
     bloomThreshold: 1.1,
     vignette: 0.2,
     saturation: 1.08,
+  },
+} satisfies Record<string, Theme>;
+
+export const THEMES: Readonly<Record<ThemeName, Theme>> = {
+  ...BASE,
+  /** Ciudad futurista: magenta y cian. */
+  neon: {
+    ...BASE.noche,
+    sunDirection: [-0.35, 0.3, 0.89],
+    zenith: '#0d0b3c',
+    middleSky: '#4a1b8a',
+    horizon: '#ff5fb0',
+    halo: '#ff9ce0',
+    cloud: '#b04ad0',
+    cloudAmount: 0.8,
+    stars: 0.6,
+    sunColor: '#ffb0f0',
+    sunIntensity: 1.7,
+    hemisphereSky: '#9a78ff',
+    hemisphereGround: '#3a1a58',
+    hemisphereIntensity: 1.05,
+    fog: '#7a3a9e',
+    fogDensity: 0.0024,
+    building: '#241748',
+    mountain: '#4b2280',
+    grass: '#1c1a44',
+    grassAlternate: '#271f58',
+    asphalt: '#33304c',
+    neonIntensity: 2,
+    exposure: 1.1,
+  },
+  desierto: {
+    ...BASE.dia,
+    sunDirection: [0.6, 0.36, 0.71],
+    zenith: '#2f6fb8',
+    middleSky: '#8fb8d4',
+    horizon: '#ffd9a0',
+    halo: '#ffe2a8',
+    cloudAmount: 0.35,
+    sunColor: '#ffe0b0',
+    sunIntensity: 4.2,
+    hemisphereSky: '#ffe3bd',
+    hemisphereGround: '#a86a38',
+    fog: '#eebf8a',
+    fogDensity: 0.0016,
+    asphalt: '#6a5a50',
+    grass: '#c78b4e',
+    grassAlternate: '#d9a266',
+    building: '#a06a48',
+    mountain: '#b0613c',
+    neonLeft: '#ffb43c',
+    neonRight: '#ff5a2a',
+    neonIntensity: 1.1,
+  },
+  montana: {
+    ...BASE.dia,
+    sunDirection: [-0.62, 0.42, 0.66],
+    zenith: '#2a66b8',
+    middleSky: '#79b3e6',
+    horizon: '#e4f0f8',
+    sunIntensity: 3.9,
+    fog: '#c4d9e8',
+    fogDensity: 0.0019,
+    grass: '#3c6a38',
+    grassAlternate: '#4f7f42',
+    mountain: '#56728c',
+    neonLeft: '#58d8ff',
+    neonRight: '#ffffff',
+  },
+  /** Noche de luna llena para la horda. */
+  horda: {
+    ...BASE.noche,
+    sunDirection: [-0.34, 0.6, -0.72],
+    zenith: '#050a18',
+    middleSky: '#12243c',
+    horizon: '#2c4c5c',
+    halo: '#a8d0e8',
+    cloud: '#2a4256',
+    cloudAmount: 0.7,
+    sunColor: '#a9ccff',
+    sunIntensity: 3,
+    hemisphereSky: '#8fb0e0',
+    hemisphereGround: '#2c2a34',
+    hemisphereIntensity: 1.7,
+    reflections: 0.35,
+    fog: '#24404e',
+    fogDensity: 0.011,
+    exposure: 1.3,
+    bloomStrength: 0.3,
+    bloomThreshold: 0.85,
+    vignette: 0.42,
+  },
+  isla: {
+    ...BASE.dia,
+    sunDirection: [-0.5, 0.68, 0.54],
+    zenith: '#2470d0',
+    middleSky: '#66b4f0',
+    horizon: '#d8f0ff',
+    sunIntensity: 3.5,
+    hemisphereIntensity: 1.1,
+    fog: '#a8d4f0',
+    fogDensity: 0.0032,
+    reflections: 0.4,
+    grass: '#4f9a3c',
+    grassAlternate: '#66b248',
+    saturation: 1.14,
   },
 };
 

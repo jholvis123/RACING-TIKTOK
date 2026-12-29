@@ -67,6 +67,7 @@ public static class RacingServices
                 provider.GetRequiredService<TimeProvider>());
         });
         services.AddKeyAccess();
+        services.AddSingleton<LiveMonitor>();
         services.AddSingleton<LiveEventIngestor>();
         services.AddSingleton<RaceQueries>();
         services.AddHostedService<RaceEngineService>();

@@ -5,7 +5,7 @@ import { LiveEvent, LiveEventType } from '../../../core/race-snapshot';
 import { HUD } from './hud-config';
 
 const DESCRIPTIONS: Record<LiveEventType, string> = {
-  JOIN: 'entra en la carrera',
+  JOIN: 'entra a jugar',
   FOLLOW: 'te sigue',
   GIFT: 'envía',
   COMMENT: 'comenta',

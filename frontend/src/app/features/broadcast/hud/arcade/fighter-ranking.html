@@ -1,0 +1,31 @@
+<ol class="rows" aria-label="Clasificación" [style.--rows]="rows().length">
+  @for (row of rows(); track row.id) {
+    <li
+      class="row"
+      [class.leader]="row.position === 1"
+      [class.out]="row.status === 'OUT'"
+      [class.down]="row.status === 'DOWN'"
+      [style.--index]="row.position - 1"
+    >
+      <span class="position">{{ row.position }}</span>
+      <span class="color" [style.background]="row.color"></span>
+      <span class="who">
+        <span class="username">{{ row.username }}</span>
+        <span class="health"><i [style.width.%]="row.health"></i></span>
+      </span>
+      @if (row.status === 'DOWN') {
+        <svg lucideHeartPulse class="mark" aria-label="Necesita ayuda"></svg>
+      } @else if (row.power) {
+        <svg lucideGift class="mark gift" aria-label="Con regalo"></svg>
+      } @else if (row.bot) {
+        <svg lucideBot class="mark bot" aria-label="Automático"></svg>
+      }
+      <span class="score">
+        @if (game() === 'ARENA') {
+          <svg lucideSwords class="swords" aria-label="Eliminados"></svg>
+        }
+        {{ row.value }}
+      </span>
+    </li>
+  }
+</ol>

@@ -93,7 +93,7 @@ describe('RaceHud', () => {
       finalSprintFactor: 3,
     };
     let seen = '';
-    for (let turn = 0; turn < 7; turn++) {
+    for (let turn = 0; turn < 13; turn++) {
       await show({ interaction: interaction({ guide }) });
       seen += all('app-how-to-play')[0].textContent;
       vi.advanceTimersByTime(HUD.tipMs);

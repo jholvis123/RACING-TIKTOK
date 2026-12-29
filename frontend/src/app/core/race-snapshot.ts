@@ -26,6 +26,26 @@ export interface RacerState {
   readonly gold: boolean;
   /** Segundos de carrera al terminar; `null` mientras corre. */
   readonly finishTime: number | null;
+  /** Carril oficial, de 0 (izquierda) a 4. */
+  readonly lane?: number;
+  /** Sobre 100. */
+  readonly energy?: number;
+  readonly damage?: number;
+  readonly shield?: boolean;
+  readonly airborne?: boolean;
+  readonly spinning?: boolean;
+}
+
+export type TrackItemKind = 'BOOST' | 'OIL' | 'ROCK' | 'RAMP' | 'METEOR';
+
+export interface TrackItemState {
+  readonly id: number;
+  readonly kind: TrackItemKind;
+  /** Metros desde la salida. */
+  readonly distance: number;
+  readonly lane: number;
+  /** Segundos que tarda en caer, si es un meteorito. */
+  readonly fall: number;
 }
 
 export type LiveEventType = 'JOIN' | 'FOLLOW' | 'GIFT' | 'COMMENT';
@@ -88,4 +108,7 @@ export interface RaceSnapshot {
   readonly interaction: Interaction;
   /** Espectadores del LIVE según TikTok; `null` si no hay un dato reciente. */
   readonly viewers: number | null;
+  readonly circuit?: string | null;
+  readonly circuitName?: string | null;
+  readonly items?: readonly TrackItemState[] | null;
 }

@@ -9,6 +9,7 @@ namespace Racing.WebApi.Hosting;
 public sealed partial class RaceEngineService(
     GameRegistry sessions,
     RacingOptions options,
+    LiveMonitor monitor,
     TimeProvider clock,
     IHubContext<RacingHub, IRacingClient> hub,
     ILogger<RaceEngineService> logger) : BackgroundService
@@ -33,6 +34,7 @@ public sealed partial class RaceEngineService(
                 var now = clock.GetTimestamp();
                 var dropped = session.Advance(clock.GetElapsedTime(last, now));
                 last = now;
+                monitor.Stepped(clock.GetElapsedTime(now));
                 if (dropped > 0)
                 {
                     LogClockGap(session.Id, dropped);

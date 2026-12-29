@@ -11,7 +11,8 @@ var builder = WebApplication.CreateBuilder(args);
 
 if (builder.Environment.IsLive())
 {
-    builder.Configuration.AddUserSecrets<Program>();
+    // Lo que se indique al arrancar manda sobre los secretos, como en desarrollo.
+    builder.Configuration.AddUserSecrets<Program>().AddEnvironmentVariables().AddCommandLine(args);
 }
 builder.AddServerLimits();
 builder.Services.AddRacing(builder.Configuration, builder.Environment);
@@ -42,6 +43,7 @@ app.MapGet("/health", () => Results.Ok());
 app.MapRaces();
 app.MapEvents();
 app.MapGames();
+app.MapPanel();
 app.MapHub<RacingHub>(KeyAccess.HubPath).RequireAuthorization(KeyAccess.Screen);
 if (canSimulate)
 {

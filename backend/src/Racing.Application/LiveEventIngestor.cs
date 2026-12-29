@@ -7,7 +7,7 @@ namespace Racing.Application;
 public sealed record IngestResult(EventOutcome? Outcome, string? Error);
 
 /// <summary>Única entrada de sucesos al motor, sea cual sea su proveedor.</summary>
-public sealed class LiveEventIngestor(GameRegistry games)
+public sealed class LiveEventIngestor(GameRegistry games, LiveMonitor monitor)
 {
     public IngestResult Ingest(string sessionId, LiveEvent candidate)
     {
@@ -16,8 +16,10 @@ public sealed class LiveEventIngestor(GameRegistry games)
             return new IngestResult(null, "La sesión no existe.");
         }
         var (liveEvent, error) = LiveEventValidator.Validate(candidate);
-        return liveEvent is null
+        var result = liveEvent is null
             ? new IngestResult(null, error)
             : new IngestResult(session.Handle(liveEvent), null);
+        monitor.Count(result.Outcome);
+        return result;
     }
 }

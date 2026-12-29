@@ -1,7 +1,22 @@
 <main class="stage">
-  <canvas #canvas class="scene" aria-label="Carrera en vivo"></canvas>
-  @if (snapshot(); as current) {
-    <app-race-hud [snapshot]="current" />
+  <canvas #canvas class="scene" aria-label="Juego en vivo"></canvas>
+  @if (game() === 'RACING') {
+    @if (snapshot(); as current) {
+      <app-race-hud [snapshot]="current" />
+    }
+  } @else if (round(); as current) {
+    <app-arcade-hud [snapshot]="current" />
+  }
+  @if (luna(); as url) {
+    <app-luna-corner class="luna" [url]="url" />
+  }
+  @if (stage()?.vote; as vote) {
+    <app-vote-panel class="vote" [vote]="vote" />
+  }
+  @if (stage()?.paused) {
+    <p class="paused" role="status">
+      <svg lucidePause class="pause" aria-hidden="true"></svg>Volvemos enseguida
+    </p>
   }
   @if (message(); as text) {
     <p class="message" role="status">{{ text }}</p>

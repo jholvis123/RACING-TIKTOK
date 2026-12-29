@@ -10,6 +10,8 @@ export interface TrafficSlot {
 export interface TrafficEntry {
   readonly id: string;
   readonly distance: number;
+  /** Carril que ocupa según el servidor. */
+  readonly lane?: number;
 }
 
 /**
@@ -53,8 +55,11 @@ export class TrafficLayout {
 
   private findSlot(entry: TrafficEntry): TrafficSlot {
     const current = this.lanes.get(entry.id) ?? Math.floor(TRACK.laneCount / 2);
+    const wanted = entry.lane ?? current;
+    // Manda el carril oficial; entre dos igual de lejos, el que ya ocupa, para no zigzaguear.
+    const cost = (lane: number) => Math.abs(lane - wanted) + 0.4 * Math.abs(lane - current);
     const byProximity = Array.from({ length: TRACK.laneCount }, (_, i) => i).sort(
-      (a, b) => Math.abs(a - current) - Math.abs(b - current),
+      (a, b) => cost(a) - cost(b),
     );
     for (let backOff = 0; backOff < this.cells; backOff++) {
       const cell = this.cellOf(entry.distance - backOff);

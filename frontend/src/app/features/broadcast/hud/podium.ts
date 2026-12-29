@@ -12,7 +12,9 @@ import { HUD } from './hud-config';
   styleUrl: './podium.css',
 })
 export class Podium {
-  readonly racers = input.required<readonly RacerState[]>();
+  readonly title = input('Podio');
+  readonly racers =
+    input.required<readonly Pick<RacerState, 'id' | 'username' | 'color' | 'position'>[]>();
   readonly supporters = input<readonly Supporter[]>([]);
 
   protected readonly places = computed(() =>

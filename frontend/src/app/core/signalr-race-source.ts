@@ -5,9 +5,10 @@ import {
   HubConnectionState,
   LogLevel,
 } from '@microsoft/signalr';
-import { Observable, share } from 'rxjs';
+import { Observable, share, Subject } from 'rxjs';
 
 import { ACCESS_KEY } from './access-key';
+import { ArcadeSnapshot, StageState } from './arcade-snapshot';
 import { RaceSnapshot } from './race-snapshot';
 import { RaceStateSource } from './race-state-source';
 import { SESSION_ID } from './session-id';
@@ -53,6 +54,11 @@ export class SignalRRaceSource extends RaceStateSource {
   private readonly isConnected = signal(false);
 
   private readonly isDenied = signal(false);
+  private readonly arcade = new Subject<ArcadeSnapshot>();
+  private readonly currentStage = signal<StageState | null>(null);
+
+  override readonly arcade$ = this.arcade.asObservable();
+  override readonly stage = this.currentStage.asReadonly();
 
   override readonly denied = this.isDenied.asReadonly();
   override readonly connected = this.isConnected.asReadonly();
@@ -67,6 +73,8 @@ export class SignalRRaceSource extends RaceStateSource {
       }
     };
     const watch = async () => {
+      const stage = await connection.invoke<StageState>('WatchStage', this.sessionId);
+      this.currentStage.set(stage);
       const current = await connection.invoke<RaceSnapshot>('Watch', this.sessionId);
       this.isConnected.set(!subscriber.closed);
       this.isDenied.set(false);
@@ -87,6 +95,8 @@ export class SignalRRaceSource extends RaceStateSource {
       }
     };
 
+    connection.on('StageUpdated', (stage: StageState) => this.currentStage.set(stage));
+    connection.on('ArcadeUpdated', (snapshot: ArcadeSnapshot) => this.arcade.next(snapshot));
     connection.on('RaceUpdated', (snapshot: RaceSnapshot) => subscriber.next(snapshot));
     connection.onreconnecting(() => this.isConnected.set(false));
     connection.onreconnected(() => void open(0));

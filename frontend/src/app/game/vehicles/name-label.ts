@@ -45,17 +45,17 @@ export class NameLabel {
     );
   }
 
-  /** Lo sitúa sobre el techo del coche con el mismo tamaño en pantalla a cualquier distancia. */
-  place(car: Vector3, cameraDistance: number): void {
-    const growth = cameraDistance / VEHICLE.labelReferenceDistance;
+  /** Lo sitúa a `clearance` metros del suelo, con el mismo tamaño en pantalla a cualquier distancia. */
+  place(car: Vector3, cameraDistance: number, clearance = ROOF_CLEARANCE, size = 1): void {
+    const growth = (cameraDistance / VEHICLE.labelReferenceDistance) * size;
     const height = LABEL_HEIGHT * growth;
     this.box = {
       width: LABEL_WIDTH * growth,
-      bottom: ROOF_CLEARANCE,
-      top: ROOF_CLEARANCE + height,
+      bottom: clearance,
+      top: clearance + height,
     };
     this.sprite.scale.set(this.box.width, height, 1);
-    this.sprite.position.copy(car).setY(car.y + ROOF_CLEARANCE + height / 2);
+    this.sprite.position.copy(car).setY(car.y + clearance + height / 2);
   }
 
   dispose(): void {

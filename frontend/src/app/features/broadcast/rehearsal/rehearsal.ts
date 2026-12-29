@@ -1,6 +1,6 @@
 import { Component, DestroyRef, inject, input, signal } from '@angular/core';
 
-import { RenderOutput } from '../../../game/engine/race-renderer';
+import { RenderOutput } from '../../../game/engine/game-renderer';
 
 const SAMPLE_MS = 1000;
 

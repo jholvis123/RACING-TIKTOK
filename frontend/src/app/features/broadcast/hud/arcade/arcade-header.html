@@ -1,0 +1,49 @@
+@let state = snapshot();
+<div class="row">
+  <div class="title panel">
+    @if (state.game === 'ZOMBIES') {
+      <svg lucideSkull class="icon" aria-hidden="true"></svg>
+    } @else {
+      <svg lucideTreePalm class="icon" aria-hidden="true"></svg>
+    }
+    <div class="names">
+      <h1 class="name">{{ name() }}</h1>
+      <p class="status">{{ status() }}</p>
+    </div>
+  </div>
+  @if (state.status !== 'WAITING') {
+    <div class="clock panel" [class.urgent]="urgent()">
+      <svg lucideTimer class="icon" aria-hidden="true"></svg>
+      <span class="time">{{ clock() }}</span>
+    </div>
+  }
+  <dl class="people panel">
+    @if (state.viewers !== null) {
+      <dt><svg lucideEye class="small" aria-label="Espectadores en el LIVE"></svg></dt>
+      <dd>{{ state.viewers }}</dd>
+    }
+    <dt><svg lucideUsers class="small" aria-label="En pie"></svg></dt>
+    <dd class="alive">{{ alive() }}</dd>
+  </dl>
+</div>
+@if (state.zombies; as world) {
+  <div class="gauge panel">
+    <svg lucideHeart class="small base" aria-label="Generador de la base"></svg>
+    <div class="bar">
+      <span
+        class="fill"
+        [class.low]="world.baseHealth < 35"
+        [style.width.%]="world.baseHealth"
+      ></span>
+    </div>
+    <span class="value">{{ world.baseHealth }} %</span>
+    <span class="waves" aria-hidden="true">
+      @for (isReached of waves(); track $index) {
+        <i [class.reached]="isReached"></i>
+      }
+    </span>
+    <span class="value">
+      <svg lucideSkull class="small" aria-label="Zombis que faltan"></svg>{{ world.remaining }}
+    </span>
+  </div>
+}

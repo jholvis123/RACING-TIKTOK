@@ -1,0 +1,144 @@
+/* Mismas medidas y franjas libres que el marcador de las carreras. */
+:host {
+  --hud-panel: rgb(8 9 18 / 84%);
+  --hud-muted: #c3c8da;
+  --hud-accent: #4fd8ff;
+  --content-top: 36cqw;
+
+  position: absolute;
+  inset: 0;
+  color: #ffffff;
+  pointer-events: none;
+}
+
+.header,
+.ranking,
+.guide,
+.countdown,
+.alert,
+.gift,
+.outcome,
+.podium {
+  position: absolute;
+}
+
+.header {
+  top: var(--safe-top);
+  right: 3.5cqw;
+  left: 3.5cqw;
+}
+
+.ranking {
+  top: var(--content-top);
+  left: 3.5cqw;
+  width: 40cqw;
+}
+
+.guide {
+  top: var(--content-top);
+  right: 3.5cqw;
+  width: 36cqw;
+}
+
+.countdown {
+  top: 76cqw;
+  right: 0;
+  left: 0;
+}
+
+.gift {
+  top: 99cqw;
+  right: 36cqw;
+  left: 3.5cqw;
+}
+
+.podium {
+  top: 37cqw;
+  right: 8cqw;
+  left: 8cqw;
+}
+
+.podium.below {
+  top: 50cqw;
+}
+
+.outcome {
+  top: 36cqw;
+  right: 8cqw;
+  left: 8cqw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2.4cqw;
+  margin: 0;
+  padding: 2cqw;
+  border-radius: 3cqw;
+  background: linear-gradient(90deg, #0c8f5a, #14b88a);
+  font-size: 6cqw;
+  font-weight: 900;
+}
+
+.outcome.lost {
+  background: linear-gradient(90deg, #8f0c22, #c8301e);
+}
+
+.outcome svg {
+  width: 7cqw;
+  height: 7cqw;
+}
+
+.alert {
+  top: 60cqw;
+  left: 50%;
+  display: grid;
+  max-width: 84cqw;
+  padding: 1.8cqw 5cqw;
+  border-radius: 3cqw;
+  background: linear-gradient(90deg, rgb(12 62 140 / 94%), rgb(40 24 130 / 94%));
+  line-height: 1.15;
+  text-align: center;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  animation: alert 3200ms ease-out both;
+}
+
+.alert[data-tone='danger'] {
+  background: linear-gradient(90deg, rgb(190 16 38 / 94%), rgb(120 10 60 / 94%));
+}
+
+.alert[data-tone='good'] {
+  background: linear-gradient(90deg, rgb(10 128 84 / 94%), rgb(12 90 120 / 94%));
+}
+
+.alert strong {
+  font-size: 6cqw;
+  font-weight: 900;
+}
+
+.alert span {
+  font-size: 3.6cqw;
+  font-weight: 700;
+}
+
+@keyframes alert {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.6);
+  }
+
+  8% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1.07);
+  }
+
+  14%,
+  88% {
+    opacity: 1;
+    transform: translateX(-50%);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-3cqw);
+  }
+}

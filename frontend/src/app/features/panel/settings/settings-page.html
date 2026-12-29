@@ -1,0 +1,133 @@
+<mat-button-toggle-group
+  class="mb-4"
+  aria-label="Juego"
+  hideSingleSelectionIndicator
+  [value]="game()"
+  (change)="load($event.value)"
+>
+  @for (item of games; track item.id) {
+    <mat-button-toggle [value]="item.id">{{ item.name }}</mat-button-toggle>
+  }
+</mat-button-toggle-group>
+
+@if (draft(); as settings) {
+  <form (ngSubmit)="save()">
+    <div class="grid items-start gap-4 lg:grid-cols-2">
+      <section class="card">
+        <h2 class="heading">Partida</h2>
+        <div class="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+          @for (field of match(); track field.key) {
+            <mat-form-field>
+              <mat-label>{{ field.name }}</mat-label>
+              <input
+                matInput
+                type="number"
+                min="0"
+                step="any"
+                [name]="field.key"
+                [ngModel]="settings[field.key]"
+                (ngModelChange)="setNumber(field.key, $event)"
+              />
+              <mat-hint>{{ field.hint }}</mat-hint>
+            </mat-form-field>
+          }
+        </div>
+        <mat-slide-toggle
+          class="mt-4"
+          [checked]="settings.autoStart"
+          (change)="set({ autoStart: $event.checked })"
+          >Encadenar partidas mientras haya participantes</mat-slide-toggle
+        >
+      </section>
+
+      <section class="card">
+        <h2 class="heading">Regalos</h2>
+        <mat-slide-toggle
+          class="mb-4"
+          [checked]="settings.giftsEnabled"
+          (change)="set({ giftsEnabled: $event.checked })"
+          >Los regalos dan ventajas</mat-slide-toggle
+        >
+        <div class="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+          @for (field of gifts(); track field.key) {
+            <mat-form-field>
+              <mat-label>{{ field.name }}</mat-label>
+              <input
+                matInput
+                type="number"
+                min="0"
+                [name]="field.key"
+                [disabled]="!settings.giftsEnabled"
+                [ngModel]="settings[field.key]"
+                (ngModelChange)="setNumber(field.key, $event)"
+              />
+              <mat-hint>{{ field.hint }}</mat-hint>
+            </mat-form-field>
+          }
+        </div>
+        <p class="mt-4 text-soft">
+          Un regalo ayuda, pero no compra la victoria: el límite por persona evita que se acumulen.
+        </p>
+      </section>
+
+      <section class="card lg:col-span-2">
+        <h2 class="heading">Órdenes del público</h2>
+        <div class="mb-4 flex flex-wrap items-center gap-x-8 gap-y-3">
+          <mat-slide-toggle
+            [checked]="settings.commandsEnabled"
+            (change)="set({ commandsEnabled: $event.checked })"
+            >Admitir órdenes en el chat</mat-slide-toggle
+          >
+          <mat-form-field>
+            <mat-label>Entre dos órdenes</mat-label>
+            <input
+              matInput
+              type="number"
+              min="0.2"
+              step="any"
+              name="interval"
+              [ngModel]="settings.commandIntervalSeconds"
+              (ngModelChange)="set({ commandIntervalSeconds: $event })"
+            />
+            <mat-hint>segundos por persona</mat-hint>
+          </mat-form-field>
+        </div>
+        <ul class="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
+          @for (command of commands(); track command) {
+            <li class="flex items-center justify-between gap-3 border-t border-line py-2">
+              <mat-slide-toggle
+                [disabled]="!settings.commandsEnabled"
+                [checked]="isOn(command)"
+                (change)="toggle(command, $event.checked)"
+                >{{ words[command] }}</mat-slide-toggle
+              >
+              <label class="flex items-center gap-2 text-soft">
+                Espera
+                <input
+                  type="number"
+                  min="0"
+                  max="600"
+                  step="any"
+                  class="w-20 rounded-lg border border-line bg-surface px-2 py-1 text-ink"
+                  placeholder="normal"
+                  [name]="'wait' + command"
+                  [attr.aria-label]="'Segundos de espera de ' + words[command]"
+                  [ngModel]="settings.cooldowns[command] ?? null"
+                  (ngModelChange)="setCooldown(command, $event)"
+                />
+              </label>
+            </li>
+          }
+        </ul>
+      </section>
+    </div>
+
+    <div class="sticky bottom-0 mt-4 flex items-center gap-3 bg-surface py-3">
+      <button matButton="filled" [disabled]="!isChanged()">Guardar</button>
+      <button matButton type="button" [disabled]="!isChanged()" (click)="discard()">
+        Descartar
+      </button>
+      <p class="text-soft">Los cambios valen desde la siguiente partida.</p>
+    </div>
+  </form>
+}

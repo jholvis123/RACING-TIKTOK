@@ -19,10 +19,11 @@ public static class SimulatorEndpoints
         {
             group.RequireAuthorization(KeyAccess.Admin);
         }
-        group.MapGet("/simulator", (GameRegistry sessions) => new
+        group.MapGet("/simulator", (GameRegistry sessions, SimulatorService simulator) => new
         {
             Sessions = sessions.All.Select(s => s.Id).Order(),
             Gifts = GiftSample.Catalog,
+            simulator.Automatic,
         });
         group.MapPost("/sessions/{sessionId}/actions", Execute);
     }

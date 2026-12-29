@@ -13,7 +13,7 @@ public sealed record TriggerRequest(SpecialEvent Event);
 public sealed record ShowOptions(bool LunaEvents, string? Circuit);
 
 /// <summary>Todo lo que el panel puede hacer. Exige la clave de administración.</summary>
-public static class GameEndpoints
+public static partial class GameEndpoints
 {
     private const int MaxHistory = 100;
     private const string Kinds = "^(RACING|ZOMBIES|ARENA)$";
@@ -27,9 +27,32 @@ public static class GameEndpoints
             HasHistory = services.GetService<IRaceStore>() is not null,
             CanSimulate = services.GetService<Simulator.SimulatorService>() is not null,
         });
+        admin.MapGet("/server", (LiveMonitor monitor, TimeProvider clock) =>
+        {
+            using var process = System.Diagnostics.Process.GetCurrentProcess();
+            return new
+            {
+                Live = monitor.Report(),
+                MemoryMb = process.WorkingSet64 / (1024 * 1024),
+                CpuSeconds = Math.Round(process.TotalProcessorTime.TotalSeconds, 1),
+                UptimeSeconds = Math.Round((clock.GetUtcNow() - process.StartTime.ToUniversalTime()).TotalSeconds),
+            };
+        });
         admin.MapGet("/logs", (RecentLog log) => log.Lines());
 
         var game = admin.MapGroup("/sessions/{sessionId}");
+        // Queda anotado qué se ordenó desde el panel, y si el juego lo aceptó.
+        game.AddEndpointFilter(async (context, next) =>
+        {
+            var result = await next(context);
+            var request = context.HttpContext.Request;
+            if (!HttpMethods.IsGet(request.Method))
+            {
+                var log = context.HttpContext.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Racing.Panel");
+                LogOrder(log, request.Path.Value!.Split('/', 6)[^1], (result as IStatusCodeHttpResult)?.StatusCode is 204 ? "hecho" : "no se pudo");
+            }
+            return result;
+        });
         game.MapGet("/", (string sessionId, GameRegistry games, SessionRegistry races) => With(games, sessionId, host =>
         {
             var (status, participants, remaining, viewers) = host.Describe();
@@ -119,6 +142,9 @@ public static class GameEndpoints
                 return Results.Problem(error.Message, statusCode: 409);
             }
         });
+
+    [LoggerMessage(LogLevel.Information, "Orden del panel: {Order} ({Outcome})")]
+    private static partial void LogOrder(ILogger logger, string order, string outcome);
 
     private static IResult NoHistory() => Results.Problem("El servidor funciona sin base de datos.", statusCode: 503);
 }

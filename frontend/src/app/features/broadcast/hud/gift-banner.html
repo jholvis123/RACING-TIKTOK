@@ -17,9 +17,9 @@
       <span class="username">{{ event.username }}</span>
       <span class="gift">{{ event.gift?.name }} x{{ event.gift?.count }}</span>
       @if (tier() === 'BIG') {
-        <span class="reward">La cámara te sigue</span>
+        <span class="reward">{{ rewards().BIG }}</span>
       } @else if (tier() === 'LEGENDARY') {
-        <span class="reward">Coche dorado</span>
+        <span class="reward">{{ rewards().LEGENDARY }}</span>
       }
     </div>
     @if (tier() === 'NORMAL') {

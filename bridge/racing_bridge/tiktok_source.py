@@ -39,6 +39,7 @@ _MEMBER_JOINED = 1
 _MILLISECONDS_FROM = 10**11
 _MAX_RATE_LIMIT_WAIT = 3600.0
 _MAX_LIKES = 10_000
+_MAX_COMMENT = 500
 _PRESENCE_INTERVAL = 5.0
 """Segundos entre avisos de que la misma persona sigue ahí."""
 
@@ -133,7 +134,7 @@ def _listen(
     normalizers: dict[type[Any], Callable[[Any], LiveEvent | None]] = {
         JoinEvent: normalize_join,
         FollowEvent: lambda event: _normalize(event, EventType.FOLLOW),
-        CommentEvent: lambda event: _normalize(event, EventType.COMMENT),
+        CommentEvent: normalize_comment,
         GiftEvent: normalize_gift,
         LikeEvent: normalize_like,
     }
@@ -165,6 +166,12 @@ def _handler(
 def normalize_join(event: JoinEvent) -> LiveEvent | None:
     # El mismo mensaje comunica también suscripciones.
     return _normalize(event, EventType.JOIN) if event.action == _MEMBER_JOINED else None
+
+
+def normalize_comment(event: CommentEvent) -> LiveEvent | None:
+    # Sin texto, por ejemplo un sticker, cuenta igual como participación.
+    text = event.content.strip()[:_MAX_COMMENT] or None
+    return _normalize(event, EventType.COMMENT, comment=text)
 
 
 def normalize_like(event: LikeEvent) -> LiveEvent | None:
@@ -203,6 +210,7 @@ def _normalize(
     gift: Gift | None = None,
     likes: int = 0,
     user: Any = None,
+    comment: str | None = None,
 ) -> LiveEvent | None:
     user, common = user or event.user, event.common
     if not user or not user.id or not common or not common.msg_id:
@@ -218,6 +226,7 @@ def _normalize(
         timestamp=_to_datetime(common.create_time),
         gift=gift,
         likes=likes,
+        comment=comment,
     )
 
 

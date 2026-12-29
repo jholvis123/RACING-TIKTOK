@@ -24,6 +24,43 @@
   height: 100%;
 }
 
+.luna {
+  position: absolute;
+  right: 0;
+  bottom: var(--safe-bottom);
+  width: 34cqw;
+  height: 40cqw;
+}
+
+.vote {
+  position: absolute;
+  top: 58cqw;
+  right: 8cqw;
+  left: 8cqw;
+}
+
+.paused {
+  position: absolute;
+  top: 74cqw;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 2cqw;
+  margin: 0;
+  padding: 2.6cqw 5cqw;
+  border-radius: 3cqw;
+  background: rgb(8 9 18 / 90%);
+  font-size: 5cqw;
+  font-weight: 800;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.pause {
+  width: 6cqw;
+  height: 6cqw;
+}
+
 .message {
   position: absolute;
   inset: auto 8cqw calc(var(--safe-bottom) + 2cqw);

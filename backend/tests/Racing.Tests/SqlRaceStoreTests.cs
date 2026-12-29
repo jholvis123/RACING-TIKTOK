@@ -1,4 +1,8 @@
+using System.Net;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Racing.Application;
 using Racing.Application.Arcade;
@@ -180,5 +184,29 @@ public sealed class SqlRaceStoreTests : IAsyncLifetime
 
         await Store.PurgeAsync(Now.AddYears(1), default);
         Assert.DoesNotContain("ana", (await Store.GetRoundResultsAsync(round.RoundId, default)).Select(r => r.Username));
+    }
+
+    /// <summary>Arranca como en un LIVE, que lee los secretos del equipo: no deben llevarlo a la base de datos real.</summary>
+    [SqlFact]
+    public async Task En_modo_LIVE_manda_lo_indicado_al_arrancar_y_el_simulador_exige_clave()
+    {
+        var connection = new SqlConnectionStringBuilder(server) { InitialCatalog = database }.ConnectionString;
+        await using var live = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
+        {
+            host.UseEnvironment("Live");
+            host.UseSetting("ConnectionStrings:Racing", connection);
+            host.UseSetting("Racing:Luna:Url", "");
+            host.UseSetting("Racing:Simulator", "true");
+            foreach (var key in new[] { "ScreenKey", "BridgeKey", "AdminKey" })
+            {
+                host.UseSetting($"Racing:{key}", $"{key}-de-prueba-con-32-caracteres-o-mas");
+            }
+        });
+        using var client = live.CreateClient();
+        Assert.Equal(connection, live.Services.GetRequiredService<IConfiguration>().GetConnectionString("Racing"));
+        const string Simulator = "/api/dev/simulator";
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(Simulator)).StatusCode);
+        client.DefaultRequestHeaders.Authorization = new("Bearer", "AdminKey-de-prueba-con-32-caracteres-o-mas");
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(Simulator)).StatusCode);
     }
 }

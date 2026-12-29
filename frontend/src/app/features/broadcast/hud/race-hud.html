@@ -1,7 +1,7 @@
 @let race = snapshot();
 <app-race-header
   class="header"
-  [raceName]="race.raceName"
+  [raceName]="race.circuitName ?? race.raceName"
   [status]="race.status"
   [remainingSeconds]="race.remainingSeconds"
   [playerCount]="race.racers.length"

@@ -1,0 +1,24 @@
+@use '@angular/material' as mat;
+
+html {
+  color-scheme: dark;
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$azure-palette,
+        tertiary: mat.$rose-palette,
+      ),
+      typography: (
+        plain-family: "system-ui, 'Segoe UI', Roboto, sans-serif",
+        brand-family: "system-ui, 'Segoe UI', Roboto, sans-serif",
+      ),
+      density: -1,
+    )
+  );
+}
+
+.notice-error {
+  --mat-snack-bar-container-color: var(--mat-sys-error-container);
+  --mat-snack-bar-supporting-text-color: var(--mat-sys-on-error-container);
+  --mat-snack-bar-button-color: var(--mat-sys-on-error-container);
+}

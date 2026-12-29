@@ -257,8 +257,10 @@ public sealed class ZombieSession(GameSettings settings, int number) : ArcadeSes
         var isBossWave = Wave == Waves || (Waves > 3 && Wave == (Waves + 1) / 2);
         var count = Math.Clamp((int)(5 + team * 0.9 + Wave * 3), 8, MaxZombies);
         // La vida total crece con el equipo aunque el número de zombis en pantalla tenga un tope.
-        healthFactor = Math.Max(0.55, team * (58.0 + 26 * Wave) / (count * 34.0));
-        damageFactor = Math.Max(0.8, 0.75 + 0.12 * Wave) * Math.Max(1, team / 45.0);
+        // Un equipo muy grande no dispara todo a la vez: solo cuenta en parte.
+        var strength = team <= 40 ? team : 40 + (team - 40) * 0.55;
+        healthFactor = Math.Max(0.55, strength * (58.0 + 26 * Wave) / (count * 34.0));
+        damageFactor = Math.Max(0.8, 0.75 + 0.12 * Wave) * Math.Max(1, team / 80.0);
         for (var i = 0; i < count; i++)
         {
             var roll = Dice.NextDouble();
@@ -399,7 +401,7 @@ public sealed class ZombieSession(GameSettings settings, int number) : ArcadeSes
 
     private Zombie? Aim(Survivor f)
     {
-        var range = IsFoggy ? 26 : f.Class == SurvivorClass.Sniper ? 60 : 42;
+        var range = IsFoggy ? 15 : f.Class == SurvivorClass.Sniper ? 38 : 25;
         Zombie? best = null;
         var bestDistance = double.MaxValue;
         foreach (var zombie in zombies)

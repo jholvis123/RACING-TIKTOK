@@ -24,14 +24,20 @@ describe('Broadcast', () => {
         { provide: RELOAD_PAGE, useValue: reload },
         {
           provide: RaceStateSource,
-          useValue: { snapshots$: NEVER, connected: signal(false), denied: signal(false) },
+          useValue: {
+            snapshots$: NEVER,
+            arcade$: NEVER,
+            stage: signal(null),
+            connected: signal(false),
+            denied: signal(false),
+          },
         },
       ],
     });
     const fixture = TestBed.createComponent(Broadcast);
     await fixture.whenStable();
     const text = (fixture.nativeElement as HTMLElement).querySelector('[role=status]')?.textContent;
-    expect(text).toContain('no puede mostrar la carrera en 3D');
+    expect(text).toContain('no puede mostrar el juego en 3D');
     expect(log).toHaveBeenCalled();
     vi.advanceTimersByTime(RELOAD_DELAY_MS);
     expect(reload).toHaveBeenCalledOnce();

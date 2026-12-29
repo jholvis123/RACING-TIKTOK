@@ -7,18 +7,21 @@ import {
   WebGLRenderTarget,
 } from 'three';
 
+import { ArcadeSnapshot } from '../../core/arcade-snapshot';
 import { RaceSnapshot } from '../../core/race-snapshot';
+import { ArenaView } from '../arena/arena-view';
 import { RaceAudio, SoundState } from '../audio/race-audio';
 import { RENDER } from '../config/scene-config';
 import { PostProcessing } from '../rendering/post-processing';
-import { SnapshotInterpolator } from '../state/snapshot-interpolator';
 import { THEMES } from '../theme/theme';
-import { createCircuit } from '../track/circuit';
+import { findCircuit } from '../track/circuit';
 import { createSky } from '../track/sky';
+import { ZombieView } from '../zombies/zombie-view';
 import { AdaptiveQuality } from './adaptive-quality';
 import { disposeTree } from './dispose';
 import { GameLoop } from './game-loop';
-import { RaceWorld } from './race-world';
+import { GameView } from './game-view';
+import { RacingView } from './racing-view';
 import { RenderOptions } from './render-options';
 
 /** Lo que se dibuja de verdad, tras los ajustes de la calidad automática. */
@@ -30,22 +33,27 @@ export interface RenderOutput {
 }
 
 export interface RenderStats {
-  readonly racers: number;
+  readonly actors: number;
   readonly drawCalls: number;
   readonly triangles: number;
   readonly geometries: number;
   readonly textures: number;
 }
 
-/** Une el estado recibido, la escena y WebGL. Lanza un error si no hay WebGL disponible. */
-export class RaceRenderer {
+/** Lo que cambia con cada escena; WebGL y el sonido son siempre los mismos. */
+interface ActiveView {
+  readonly key: string;
+  readonly view: GameView;
+  readonly reflections: WebGLRenderTarget;
+  readonly postProcessing: PostProcessing | null;
+}
+
+/** Une el estado recibido, la escena de cada juego y WebGL. Lanza un error si no hay WebGL. */
+export class GameRenderer {
   private readonly renderer: WebGLRenderer;
-  private readonly world: RaceWorld;
-  private readonly postProcessing: PostProcessing | null;
-  private readonly reflections: WebGLRenderTarget;
-  private readonly interpolator = new SnapshotInterpolator();
   private readonly quality: AdaptiveQuality;
   private readonly audio: RaceAudio;
+  private active: ActiveView | null = null;
   private size = { width: 0, height: 0 };
   private readonly loop = new GameLoop((dt, now) => this.renderFrame(dt, now));
 
@@ -53,7 +61,6 @@ export class RaceRenderer {
     canvas: HTMLCanvasElement,
     private readonly options: RenderOptions,
   ) {
-    const theme = THEMES[options.theme];
     this.quality = new AdaptiveQuality(options.quality === 'baja' ? 1 : 0);
     this.renderer = new WebGLRenderer({
       canvas,
@@ -61,17 +68,9 @@ export class RaceRenderer {
       powerPreference: 'high-performance',
     });
     this.renderer.toneMapping = ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = theme.exposure;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
     this.renderer.info.autoReset = false; // Un fotograma son varias pasadas.
-    this.world = new RaceWorld(createCircuit(), theme);
-    this.reflections = this.createReflections();
-    this.world.scene.environment = this.reflections.texture;
-    this.postProcessing =
-      options.quality === 'alta'
-        ? new PostProcessing(this.renderer, this.world.scene, this.world.chase.camera, theme)
-        : null;
     this.audio = new RaceAudio(options.volume);
   }
 
@@ -83,7 +82,7 @@ export class RaceRenderer {
   get stats(): RenderStats {
     const { render, memory } = this.renderer.info;
     return {
-      racers: this.world.racerCount,
+      actors: this.active?.view.actorCount ?? 0,
       drawCalls: render.calls,
       triangles: render.triangles,
       geometries: memory.geometries,
@@ -95,9 +94,23 @@ export class RaceRenderer {
     this.loop.start();
   }
 
-  push(snapshot: RaceSnapshot): void {
-    this.interpolator.push(snapshot, performance.now());
-    this.world.spotlightId = snapshot.interaction.spotlight?.playerId ?? null;
+  showRace(snapshot: RaceSnapshot): void {
+    const circuit = findCircuit(snapshot.circuit);
+    const view = this.activate(
+      `carrera-${circuit.id}`,
+      () => new RacingView(circuit.id, THEMES[this.options.theme ?? circuit.theme]),
+    );
+    (view as RacingView).push(snapshot);
+  }
+
+  showArcade(snapshot: ArcadeSnapshot): void {
+    if (snapshot.game === 'ZOMBIES') {
+      const view = this.activate('zombis', () => new ZombieView(THEMES.horda));
+      (view as ZombieView).push(snapshot);
+    } else if (snapshot.game === 'ARENA') {
+      const view = this.activate('isla', () => new ArenaView(THEMES.isla));
+      (view as ArenaView).push(snapshot);
+    }
   }
 
   resize(width: number, height: number): void {
@@ -110,23 +123,52 @@ export class RaceRenderer {
       Math.min(globalThis.devicePixelRatio, maxRatio) * this.quality.step.resolution;
     this.renderer.setPixelRatio(pixelRatio);
     this.renderer.setSize(width, height, false);
-    this.postProcessing?.resize(width, height, pixelRatio);
-    this.world.chase.setAspect(width / height);
+    if (this.active) {
+      this.active.postProcessing?.resize(width, height, pixelRatio);
+      const { camera } = this.active.view;
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+    }
   }
 
   dispose(): void {
     this.loop.stop();
     this.audio.dispose();
-    this.postProcessing?.dispose();
-    this.reflections.dispose();
-    this.world.dispose();
+    this.release();
     this.renderer.dispose();
+  }
+
+  /** Cambia de escena solo si hace falta, y libera la anterior: un LIVE dura horas. */
+  private activate(key: string, create: () => GameView): GameView {
+    if (this.active?.key === key) {
+      return this.active.view;
+    }
+    this.release();
+    const view = create();
+    this.renderer.toneMappingExposure = view.theme.exposure;
+    const reflections = this.createReflections(view);
+    view.scene.environment = reflections.texture;
+    const postProcessing =
+      this.options.quality === 'alta'
+        ? new PostProcessing(this.renderer, view.scene, view.camera, view.theme)
+        : null;
+    postProcessing?.setEffects(this.quality.step.effects);
+    this.active = { key, view, reflections, postProcessing };
+    this.resize(this.size.width, this.size.height);
+    return view;
+  }
+
+  private release(): void {
+    this.active?.postProcessing?.dispose();
+    this.active?.reflections.dispose();
+    this.active?.view.dispose();
+    this.active = null;
   }
 
   private lowerQuality(): void {
     const { effects, resolution } = this.quality.step;
     console.warn(`Imagen poco fluida: efectos ${effects}, resolución ${resolution}`);
-    this.postProcessing?.setEffects(effects);
+    this.active?.postProcessing?.setEffects(effects);
     this.resize(this.size.width, this.size.height);
   }
 
@@ -134,24 +176,28 @@ export class RaceRenderer {
     if (this.quality.observe(now)) {
       this.lowerQuality();
     }
-    this.world.update(this.interpolator.sample(now), dt);
-    this.audio.update(this.world.soundSources, dt);
+    if (!this.active) {
+      return;
+    }
+    const { view, postProcessing } = this.active;
+    view.update(now, dt);
+    this.audio.update(view.soundSources, dt);
     this.renderer.info.reset();
-    if (this.postProcessing) {
-      this.postProcessing.render(dt, this.world.boostLevel);
+    if (postProcessing) {
+      postProcessing.render(dt, view.speedEffect);
     } else {
-      this.renderer.render(this.world.scene, this.world.chase.camera);
+      this.renderer.render(view.scene, view.camera);
     }
     this.renderer.autoClear = false;
-    this.renderer.render(this.world.overlay, this.world.chase.camera);
+    this.renderer.render(view.overlay, view.camera);
     this.renderer.autoClear = true;
   }
 
-  /** Los coches reflejan el cielo del ambiente elegido. */
-  private createReflections(): WebGLRenderTarget {
+  /** Los objetos brillantes reflejan el cielo del ambiente elegido. */
+  private createReflections(view: GameView): WebGLRenderTarget {
     const generator = new PMREMGenerator(this.renderer);
     const studio = new Scene();
-    studio.add(createSky(this.world.uniforms, { studio: true }));
+    studio.add(createSky(view.uniforms, { studio: true }));
     const target = generator.fromScene(studio, 0.015, 1, 3000);
     disposeTree(studio);
     generator.dispose();

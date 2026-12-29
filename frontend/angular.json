@@ -29,7 +29,11 @@
                 "input": "public"
               }
             ],
-            "styles": ["src/styles.css"]
+            "styles": [
+              "src/styles.css",
+              { "input": "src/panel/theme.scss", "bundleName": "panel", "inject": false },
+              { "input": "src/panel/tailwind.css", "bundleName": "panel", "inject": false }
+            ]
           },
           "configurations": {
             "production": {

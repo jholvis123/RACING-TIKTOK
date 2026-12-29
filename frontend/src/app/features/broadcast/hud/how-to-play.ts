@@ -9,6 +9,7 @@ import {
 } from '@lucide/angular';
 
 import { Interaction } from '../../../core/race-snapshot';
+import { COMMAND_HELP } from './arcade/game-labels';
 import { HUD } from './hud-config';
 
 /** Explica cómo participar, un consejo cada vez. Las cifras son las del servidor. */
@@ -34,6 +35,7 @@ export class HowToPlay {
     const tips = [
       tap,
       { icon: 'comment', title: 'Comenta', text: 'y tu coche sale a correr' },
+      ...COMMAND_HELP.RACING.map(({ word, text }) => ({ icon: 'comment', title: word, text })),
       { icon: 'like', title: `${guide.likesPerBoost} likes`, text: 'turbo para tu coche' },
       { icon: 'gift', title: 'Un regalo', text: 'lanza tu coche a tope' },
       tap,

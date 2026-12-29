@@ -1,0 +1,74 @@
+@if (isStyled()) {
+  <div class="mx-auto max-w-6xl px-4 pb-10 text-sm text-ink md:px-6">
+    <header class="flex flex-wrap items-center gap-x-6 gap-y-2 py-4">
+      <h1 class="text-lg font-semibold">Panel de juegos</h1>
+      @if (state.session(); as session) {
+        <ul class="flex flex-wrap gap-x-5 gap-y-1 text-soft">
+          @for (item of [state.bridge(), state.luna()]; track $index) {
+            <li class="flex items-center gap-2">
+              <span
+                class="size-2 rounded-full"
+                [class.bg-good]="item.health === 'good'"
+                [class.bg-warn]="item.health === 'warn'"
+                [class.bg-line]="item.health === 'off'"
+              ></span>
+              {{ item.text }}
+            </li>
+          }
+          <li>{{ session.viewers ?? 0 }} espectadores</li>
+        </ul>
+        <button matButton class="ml-auto" (click)="key.forget()">Salir</button>
+      }
+    </header>
+
+    @if (!key.value()) {
+      <form class="card mx-auto mt-16 max-w-sm" (ngSubmit)="enter()">
+        <h2 class="heading">Entrar</h2>
+        <p class="mb-4 text-soft">
+          Escribe la clave de administración del servidor. Solo se recuerda en esta pestaña.
+        </p>
+        <mat-form-field class="w-full">
+          <mat-label>Clave</mat-label>
+          <input
+            matInput
+            type="password"
+            name="key"
+            autocomplete="off"
+            required
+            [ngModel]="typed()"
+            (ngModelChange)="typed.set($event)"
+          />
+        </mat-form-field>
+        @if (state.problem(); as problem) {
+          <p class="mb-3 text-bad" role="alert">{{ problem }}</p>
+        }
+        <button matButton="filled" [disabled]="!typed().trim()">Entrar</button>
+      </form>
+    } @else {
+      @if (state.problem(); as problem) {
+        <p class="mb-3 rounded-xl bg-raised px-4 py-3 text-warn" role="alert">
+          {{ problem }} Lo que ves puede no estar al día.
+        </p>
+      }
+      <nav mat-tab-nav-bar [tabPanel]="page" mat-stretch-tabs="false">
+        @for (tab of tabs(); track tab.path) {
+          <a
+            mat-tab-link
+            [routerLink]="tab.path"
+            queryParamsHandling="preserve"
+            routerLinkActive
+            #link="routerLinkActive"
+            [routerLinkActiveOptions]="{ exact: true }"
+            [active]="link.isActive"
+            >{{ tab.name }}</a
+          >
+        }
+      </nav>
+      <mat-tab-nav-panel #page class="block pt-5">
+        @if (state.session()) {
+          <router-outlet />
+        }
+      </mat-tab-nav-panel>
+    }
+  </div>
+}

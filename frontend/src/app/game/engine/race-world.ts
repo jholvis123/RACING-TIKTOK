@@ -10,9 +10,11 @@ import {
   Vector3,
 } from 'three';
 
+import { TrackItemState } from '../../core/race-snapshot';
 import { SoundSource } from '../audio/car-sound';
 import { ChaseCamera } from '../camera/chase-camera';
 import { RENDER, TRAFFIC, VEHICLE } from '../config/scene-config';
+import { Shields } from '../effects/shields';
 import { SparkEmitter } from '../effects/spark-emitter';
 import { Trails } from '../effects/trails';
 import { FocusSelector } from '../state/focus-selector';
@@ -21,16 +23,18 @@ import { VisualRacer } from '../state/snapshot-interpolator';
 import { TrafficLayout } from '../state/traffic-layout';
 import { Theme } from '../theme/theme';
 import { createThemeUniforms, ThemeUniforms } from '../theme/theme-uniforms';
+import { CircuitId } from '../track/circuit';
 import { buildScenery } from '../track/scenery-builder';
 import { createSky } from '../track/sky';
 import { buildTrack } from '../track/track-builder';
+import { TrackItemsView } from '../track/track-items';
 import { createTrackFrame, TrackPath } from '../track/track-path';
 import { RacerView } from '../vehicles/racer-view';
 import { VehicleFleet } from '../vehicles/vehicle-fleet';
 import { disposeTree } from './dispose';
+import { aimSunLight, createSunLight } from './sun-light';
 
 const IDLE_SPEED = 9;
-const SUN_DISTANCE = 90;
 /** Radio que incluye el coche y la sombra que proyecta al entrar en cuadro. */
 const CAR_RADIUS = 5;
 
@@ -53,6 +57,8 @@ export class RaceWorld {
   private readonly views = new Map<string, RacerView>();
   private readonly traffic: TrafficLayout;
   private readonly focus = new FocusSelector();
+  private readonly items: TrackItemsView;
+  private readonly shields = new Shields();
   private readonly sun: DirectionalLight;
   private readonly idleFrame = createTrackFrame();
   private readonly frustum = new Frustum();
@@ -68,19 +74,23 @@ export class RaceWorld {
   constructor(
     private readonly path: TrackPath,
     theme: Theme,
+    circuit: CircuitId = 'nocturno',
   ) {
     this.uniforms = createThemeUniforms(theme);
     this.sky = createSky(this.uniforms);
     this.fleet = new VehicleFleet(this.uniforms);
     this.trails = new Trails(path);
     this.traffic = new TrafficLayout(path.length, TRAFFIC.carGap);
-    this.sun = createSun(theme);
+    this.items = new TrackItemsView(path, this.uniforms);
+    this.sun = createSunLight(theme, RENDER.shadowRange, RENDER.shadowMapSize);
     this.scene.fog = new FogExp2(theme.fog, theme.fogDensity);
     this.scene.environmentIntensity = theme.reflections;
     this.scene.add(
       this.sky,
       buildTrack(path, this.uniforms),
-      buildScenery(path, this.uniforms),
+      buildScenery(path, this.uniforms, circuit),
+      this.items.group,
+      this.shields.mesh,
       this.fleet.group,
       this.trails.mesh,
       this.sparks.points,
@@ -124,13 +134,23 @@ export class RaceWorld {
       );
   }
 
-  update(racers: readonly VisualRacer[], dt: number): void {
+  update(racers: readonly VisualRacer[], dt: number, items: readonly TrackItemState[] = []): void {
+    this.uniforms.uTime.value += dt;
+    this.items.update(items, dt);
     this.syncViews(racers);
     this.moveRacers(racers, dt);
     this.followFocus(racers, dt);
     this.sky.position.copy(this.chase.camera.position);
     const visible = this.findVisible();
     this.drawVehicles(visible, dt);
+    this.shields.begin();
+    for (const { state } of racers) {
+      const view = state.shield ? this.views.get(state.id) : undefined;
+      if (view) {
+        this.shields.add(view.position, 2.7, 0.7);
+      }
+    }
+    this.shields.commit(dt);
     this.placeLabels(visible);
     this.sparks.update(this.views.values(), dt);
   }
@@ -141,6 +161,8 @@ export class RaceWorld {
     this.sparks.dispose();
     this.trails.dispose();
     this.fleet.dispose();
+    this.items.dispose();
+    this.shields.dispose();
     this.sun.dispose();
     disposeTree(this.scene);
     this.scene.clear();
@@ -174,12 +196,18 @@ export class RaceWorld {
   private moveRacers(racers: readonly VisualRacer[], dt: number): void {
     const ranked = [...racers].sort((a, b) => b.distance - a.distance);
     const slots = this.traffic.arrange(
-      ranked.map(({ state, distance }) => ({ id: state.id, distance })),
+      ranked.map(({ state, distance }) => ({ id: state.id, distance, lane: state.lane })),
     );
     for (const { state, distance, speed } of racers) {
       const slot = slots.get(state.id);
       if (slot) {
-        const motion = { distance, speed, boosting: state.boosting };
+        const motion = {
+          distance,
+          speed,
+          boosting: state.boosting,
+          airborne: state.airborne,
+          spinning: state.spinning,
+        };
         this.views.get(state.id)?.update(this.path, motion, slot, dt);
       }
     }
@@ -267,25 +295,7 @@ export class RaceWorld {
     });
   }
 
-  /** La sombra avanza a saltos de varios téxeles para que sus bordes no tiemblen. */
-  private aimSun(position: Vector3, heading: Vector3): void {
-    const step = ((RENDER.shadowRange * 2) / RENDER.shadowMapSize) * 8;
-    const target = this.sun.target.position.copy(position).addScaledVector(heading, 12);
-    target.set(Math.round(target.x / step) * step, 0, Math.round(target.z / step) * step);
-    this.sun.position.copy(target).addScaledVector(this.uniforms.uSun.value, SUN_DISTANCE);
+  private aimSun({ x, z }: Vector3, heading: Vector3): void {
+    aimSunLight(this.sun, this.uniforms.uSun.value, x + heading.x * 12, z + heading.z * 12);
   }
-}
-
-function createSun(theme: Theme): DirectionalLight {
-  const sun = new DirectionalLight(theme.sunColor, theme.sunIntensity);
-  sun.castShadow = true;
-  sun.shadow.mapSize.setScalar(RENDER.shadowMapSize);
-  sun.shadow.bias = -0.0006;
-  sun.shadow.normalBias = 0.03;
-  const { camera } = sun.shadow;
-  camera.left = camera.bottom = -RENDER.shadowRange;
-  camera.right = camera.top = RENDER.shadowRange;
-  camera.near = 1;
-  camera.far = 190;
-  return sun;
 }

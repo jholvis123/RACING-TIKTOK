@@ -35,6 +35,8 @@ class LiveEvent:
     gift: Gift | None = None
     likes: int = 0
     """Likes de este aviso, no el total de la persona."""
+    comment: str | None = None
+    """El backend busca en él una orden del juego y se lo pasa a Luna; no lo guarda ni lo muestra."""
 
     def to_json(self) -> dict[str, object]:
         body: dict[str, object] = {
@@ -55,4 +57,6 @@ class LiveEvent:
             }
         if self.likes:
             body["likes"] = self.likes
+        if self.comment:
+            body["comment"] = self.comment
         return body
