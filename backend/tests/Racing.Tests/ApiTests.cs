@@ -31,6 +31,7 @@ public class ApiTests
             // Las claves guardadas en este equipo no deben influir.
             host.UseSetting("Racing:ScreenKey", "");
             host.UseSetting("Racing:Luna:Url", "");
+            host.UseSetting("Racing:FirstGame", "Racing");
             host.UseSetting("Racing:AdminKey", AdminKey);
             host.UseSetting("Racing:BridgeKey", BridgeKey);
             if (store is not null)

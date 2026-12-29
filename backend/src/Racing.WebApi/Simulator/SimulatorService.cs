@@ -36,7 +36,7 @@ public sealed record SimulatorReport(int Sent, IReadOnlyDictionary<EventOutcome,
 public sealed class SimulatorService(GameRegistry sessions, LiveEventIngestor ingestor, TimeProvider clock)
     : BackgroundService
 {
-    public const int MaxCount = 200;
+    public const int MaxCount = 500;
 
     private readonly ConcurrentDictionary<string, SimulatedSession> simulated = new();
 

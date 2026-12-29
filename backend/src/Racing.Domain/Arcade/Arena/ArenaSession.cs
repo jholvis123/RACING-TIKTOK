@@ -25,6 +25,21 @@ public sealed class Hazard(int id, HazardKind kind, double x, double z, double r
 
 public sealed record Crate(int Id, double X, double Z);
 
+public enum Blow
+{
+    Jab,
+    Cross,
+
+    /// <summary>Remate del combo: tumba.</summary>
+    Smash,
+
+    /// <summary>Embestida con patada, de ATACAR o de una rosa: tumba.</summary>
+    Kick,
+}
+
+/// <summary>Eliminación reciente, para el marcador.</summary>
+public sealed record Knockout(int Id, string? By, string Victim);
+
 /// <summary>Participante de la isla.</summary>
 public sealed class Islander(PlayerId id, string username, string color, int order, bool isBot)
     : Fighter(id, username, color, order, isBot)
@@ -35,6 +50,37 @@ public sealed class Islander(PlayerId id, string username, string color, int ord
     public double GuardSeconds { get; internal set; }
     public double Speed { get; internal set; }
     public int Eliminations { get; internal set; }
+
+    /// <summary>Golpes lanzados en la partida: cada cambio es uno nuevo que la pantalla debe animar.</summary>
+    public int Swings { get; internal set; }
+    public Blow Blow { get; internal set; }
+
+    /// <summary>Golpes recibidos, y de quién fue el último.</summary>
+    public int Hurts { get; internal set; }
+    public Blow HurtBlow { get; internal set; }
+    internal Islander? HurtBy { get; set; }
+    public PlayerId? HurtById => HurtBy?.Id;
+
+    /// <summary>Tumbado por un golpe fuerte: se levanta solo.</summary>
+    public double FloorSeconds { get; internal set; }
+    internal double StaggerSeconds { get; set; }
+
+    /// <summary>Recién levantado no recibe golpes: nadie puede quedar atrapado en el suelo.</summary>
+    internal double SafeSeconds { get; set; }
+
+    /// <summary>Entre el gesto y el impacto. Quien se aparta a tiempo lo esquiva.</summary>
+    internal double ImpactIn { get; set; }
+    internal Islander? Aim { get; set; }
+    internal Islander? Rival { get; set; }
+    internal double LookIn { get; set; }
+    internal int Combo { get; set; }
+    internal double ComboSeconds { get; set; }
+
+    /// <summary>Embestida hacia el rival.</summary>
+    internal double LungeSeconds { get; set; }
+    internal int Charges { get; set; }
+    internal double ChargeIn { get; set; }
+    internal bool IsFree => IsAlive && FloorSeconds <= 0 && StaggerSeconds <= 0 && LungeSeconds <= 0;
     internal double GoalX { get; set; }
     internal double GoalZ { get; set; }
     internal double GoalSeconds { get; set; }
@@ -58,6 +104,18 @@ public sealed class Islander(PlayerId id, string username, string color, int ord
         HiddenSeconds = Math.Max(0, HiddenSeconds - dt);
         GuardSeconds = Math.Max(0, GuardSeconds - dt);
         HitIn -= dt;
+        ChargeIn -= dt;
+        StaggerSeconds = Math.Max(0, StaggerSeconds - dt);
+        SafeSeconds = Math.Max(0, SafeSeconds - dt);
+        if (FloorSeconds > 0 && (FloorSeconds -= dt) <= 0)
+        {
+            FloorSeconds = 0;
+            SafeSeconds = 0.8;
+        }
+        if ((ComboSeconds -= dt) <= 0)
+        {
+            Combo = 0;
+        }
     }
 }
 
@@ -69,16 +127,28 @@ public sealed class ArenaSession(GameSettings settings, int number) : ArcadeSess
 {
     public const double IslandRadius = 44;
     private const double WalkSpeed = 3.1;
-    private const double AttackRange = 6.5;
+    private const double Reach = 1.45;
+    private const double ImpactDelay = 0.2;
+    private const double LungeRange = 11;
+    private const double LungeSpeed = 17;
+    private const int MaxCharges = 12;
+    private const double PeaceSeconds = 3;
+
+    /// <summary>Parte de la partida en la que aún se puede entrar.</summary>
+    private const double LateEntry = 0.3;
     private const int MaxHazards = 14;
 
     private readonly List<Hazard> hazards = [];
     private readonly List<Crate> crates = [];
+    private readonly List<Knockout> knockouts = [];
+    private readonly SpatialGrid<Islander> crowd = new(4, f => (f.X, f.Z));
+    private Islander? champion;
     private int ids;
     private int outs;
     private double hazardIn;
     private double crateIn;
     private double fromX, fromZ, fromRadius;
+    private double startRadius = IslandRadius;
     private double phaseStart, phaseWait, phaseShrink;
     private int phase;
     private int toldPhase = -1;
@@ -91,6 +161,7 @@ public sealed class ArenaSession(GameSettings settings, int number) : ArcadeSess
     public override GameKind Game => GameKind.Arena;
     public IReadOnlyList<Hazard> Hazards => hazards;
     public IReadOnlyList<Crate> Crates => crates;
+    public IReadOnlyList<Knockout> Knockouts => knockouts;
     public double ZoneX { get; private set; }
     public double ZoneZ { get; private set; }
     public double ZoneRadius { get; private set; } = IslandRadius;
@@ -98,7 +169,7 @@ public sealed class ArenaSession(GameSettings settings, int number) : ArcadeSess
     public double NextZ { get; private set; }
     public double NextRadius { get; private set; } = IslandRadius;
     public int AliveCount { get; private set; }
-    protected override bool AcceptsLateFighters => false;
+    protected override bool AcceptsLateFighters => RoundTime < Settings.RoundSeconds * LateEntry;
 
     protected override Islander Create(PlayerId id, string username, string color, int order, bool isBot) =>
         new(id, username, color, order, isBot);
@@ -107,18 +178,31 @@ public sealed class ArenaSession(GameSettings settings, int number) : ArcadeSess
     {
         // Espiral de girasol: reparte a cualquier cantidad de gente sin amontonarla.
         var index = Fighters.Count - 1;
-        var radius = Math.Min(IslandRadius - 4, 3.2 * Math.Sqrt(index + 0.6));
+        var radius = Math.Min(IslandRadius - 4, 2.3 * Math.Sqrt(index + 0.6));
         var angle = index * 2.399963;
         fighter.X = radius * Math.Cos(angle);
         fighter.Z = radius * Math.Sin(angle);
+        if (RoundTime > 0)
+        {
+            (fighter.X, fighter.Z) = SomewhereInZone(0.9);
+            fighter.SafeSeconds = 2;
+        }
         fighter.Heading = Math.Atan2(-fighter.X, -fighter.Z);
-        AliveCount = Fighters.Count;
+        AliveCount = Fighters.Count(f => f.IsAlive);
+    }
+
+    protected override void Inherit(Islander from, Islander to)
+    {
+        base.Inherit(from, to);
+        to.SafeSeconds = 2;
     }
 
     protected override void Begin()
     {
         ClearWorld();
         AliveCount = Fighters.Count;
+        // Con poca gente la zona empieza más pequeña: siempre hay alguien a quien golpear.
+        ZoneRadius = startRadius = Math.Clamp(9 + 2.5 * Math.Sqrt(AliveCount), 18, IslandRadius);
         PlanZone();
         hazardIn = 7;
         crateIn = 6;
@@ -132,6 +216,7 @@ public sealed class ArenaSession(GameSettings settings, int number) : ArcadeSess
     {
         hazards.Clear();
         crates.Clear();
+        knockouts.Clear();
         outs = phase = 0;
         phaseStart = 0;
         ZoneX = ZoneZ = NextX = NextZ = 0;
@@ -187,11 +272,9 @@ public sealed class ArenaSession(GameSettings settings, int number) : ArcadeSess
             case GameCommand.Hide when f.TakeEnergy(25):
                 f.HiddenSeconds = 4.5;
                 break;
-            case GameCommand.Attack:
-                if (!Attack(f))
-                {
-                    return false;
-                }
+            case GameCommand.Attack when f.IsFree && Opponent(f, LungeRange) is not null && f.TakeEnergy(12):
+                f.Charges++;
+                f.ChargeIn = 0;
                 break;
             case GameCommand.Defend when f.TakeEnergy(20):
                 f.GuardSeconds = 5;
@@ -202,9 +285,45 @@ public sealed class ArenaSession(GameSettings settings, int number) : ArcadeSess
             default:
                 return false;
         }
+        if (command == GameCommand.Attack)
+        {
+            return true; // El gesto lo marca el propio golpe.
+        }
         f.Act(command, command == GameCommand.Hide ? 4.5 : command == GameCommand.Defend ? 5 : 0.9);
         return true;
     }
+
+    /// <summary>Tocar es correr: hacia la zona si está fuera y, si no, lejos de quien le amenaza.</summary>
+    protected override void Tap(Islander f, int likes)
+    {
+        if (!f.IsAlive)
+        {
+            return;
+        }
+        var wasRunning = f.RunSeconds > 0.4;
+        f.RunSeconds = Math.Min(3.5, f.RunSeconds + 0.22 * likes);
+        if (wasRunning)
+        {
+            return;
+        }
+        if (Distance(f.X, f.Z, ZoneX, ZoneZ) > ZoneRadius - 3 || Opponent(f, 7) is not { } rival)
+        {
+            HeadTo(f, NextX + (f.X - NextX) * 0.3, NextZ + (f.Z - NextZ) * 0.3, 2);
+            return;
+        }
+        var gap = Math.Max(0.1, Distance(f.X, f.Z, rival.X, rival.Z));
+        var (x, z) = (f.X + (f.X - rival.X) / gap * 10, f.Z + (f.Z - rival.Z) / gap * 10);
+        if (Distance(x, z, ZoneX, ZoneZ) > ZoneRadius - 2)
+        {
+            (x, z) = (f.X + (rival.Z - f.Z) / gap * 8, f.Z - (rival.X - f.X) / gap * 8); // Sin salir: de lado.
+        }
+        HeadTo(f, x, z, 2);
+    }
+
+    /// <summary>Un regalo pequeño es una embestida a la persona más cercana.</summary>
+    protected override void Throw(Islander f, int units) => f.Charges = Math.Min(MaxCharges, f.Charges + units);
+
+    protected override void HelpFromCrowd() => DropCrate();
 
     protected override void Empower(Islander f, GiftTier tier)
     {
@@ -212,21 +331,24 @@ public sealed class ArenaSession(GameSettings settings, int number) : ArcadeSess
         {
             return; // Un regalo no devuelve a nadie a la partida.
         }
-        f.Shield = Math.Min(60, f.Shield + 20 + 10 * (int)tier);
-        f.Heal(15 + 10 * (int)tier);
-        f.RunSeconds = Math.Max(f.RunSeconds, 3);
-        if (tier != GiftTier.Normal)
+        if (tier == GiftTier.Normal)
         {
-            // Los regalos grandes también traen suministros para los demás.
-            DropCrate();
-            DropCrate();
+            return; // Su efecto es la embestida: con escudo además, bastaría con seguir regalando.
         }
+        f.Shield = Math.Min(50, f.Shield + 15 + 10 * (int)tier);
+        f.Heal(15 + 5 * (int)tier);
+        // Los regalos grandes también traen suministros para los demás.
+        DropCrate();
+        DropCrate();
+        Shockwave(f, tier == GiftTier.Legendary ? 9 : 6);
     }
 
     protected override void Advance(double dt)
     {
         MoveZone();
         RunEvents(dt);
+        champion = Fighters.Where(f => f.IsAlive).MaxBy(f => f.Score);
+        crowd.Fill(Fighters.Where(f => f.IsAlive));
         foreach (var f in Fighters)
         {
             if (f.IsAlive)
@@ -234,7 +356,13 @@ public sealed class ArenaSession(GameSettings settings, int number) : ArcadeSess
                 Steer(f, dt);
             }
         }
-        Spar();
+        foreach (var f in Fighters)
+        {
+            if (f.IsAlive)
+            {
+                Fight(f, dt);
+            }
+        }
         TakeCrates();
         RunHazards(dt);
         HurtOutside(dt);
@@ -249,7 +377,7 @@ public sealed class ArenaSession(GameSettings settings, int number) : ArcadeSess
         phaseStart = RoundTime;
         phaseWait = PhaseLength * 0.45;
         phaseShrink = PhaseLength * 0.55;
-        NextRadius = IslandRadius * Radii[phase];
+        NextRadius = startRadius * Radii[phase];
         // La siguiente siempre cabe dentro de la actual.
         var shift = (fromRadius - NextRadius) * 0.7 * Dice.NextDouble();
         var angle = Dice.NextDouble() * Math.Tau;
@@ -380,6 +508,12 @@ public sealed class ArenaSession(GameSettings settings, int number) : ArcadeSess
 
     private void Steer(Islander f, double dt)
     {
+        if (!f.IsFree)
+        {
+            f.Speed = 0;
+            Slide(f, dt);
+            return;
+        }
         f.GoalSeconds -= dt;
         var outside = Distance(f.X, f.Z, ZoneX, ZoneZ) > ZoneRadius - 1.5;
         if (f.GoalSeconds <= 0 || (outside && Distance(f.GoalX, f.GoalZ, ZoneX, ZoneZ) > ZoneRadius))
@@ -390,12 +524,18 @@ public sealed class ArenaSession(GameSettings settings, int number) : ArcadeSess
         {
             RunBot(f);
         }
+        // Con un rival cerca y sin huir, va a por él.
+        var isDueling = !outside && f.RunSeconds <= 0 && f.HiddenSeconds <= 0 && f.Rival is { IsAlive: true };
+        if (isDueling)
+        {
+            (f.GoalX, f.GoalZ) = (f.Rival!.X, f.Rival.Z);
+        }
         var speed = f.HiddenSeconds > 0 && !outside ? 0
             : WalkSpeed * (f.RunSeconds > 0 ? 1.9 : outside ? 1.25 : 1) * (f.GuardSeconds > 0 ? 0.6 : 1) * (InFlood(f) ? 0.55 : 1);
         var distance = Distance(f.GoalX, f.GoalZ, f.X, f.Z);
-        if (distance < 0.6)
+        if (distance < (isDueling ? 1.1 : 0.6))
         {
-            f.GoalSeconds = 0;
+            f.GoalSeconds = isDueling ? f.GoalSeconds : 0;
             speed = 0;
         }
         f.Speed = speed;
@@ -406,6 +546,11 @@ public sealed class ArenaSession(GameSettings settings, int number) : ArcadeSess
             f.Z += dz * speed * dt;
             f.Heading = Math.Atan2(dx, dz);
         }
+        Slide(f, dt);
+    }
+
+    private static void Slide(Islander f, double dt)
+    {
         f.X += f.PushX * dt;
         f.Z += f.PushZ * dt;
         f.PushX *= Math.Pow(0.02, dt);
@@ -467,59 +612,172 @@ public sealed class ArenaSession(GameSettings settings, int number) : ArcadeSess
         }
     }
 
-    private bool Attack(Islander f)
+    private Islander? Opponent(Islander f, double range) => Fighters
+        .Where(o => o != f && o.IsAlive && o.HiddenSeconds <= 0 && Distance(o.X, o.Z, f.X, f.Z) < range)
+        .MinBy(o => Distance(o.X, o.Z, f.X, f.Z));
+
+    /// <summary>
+    /// Combate cuerpo a cuerpo: dos golpes rápidos y un remate que tumba. Cada uno tiene su gesto, su instante de
+    /// impacto y su retroceso, y recibir un golpe corta el propio.
+    /// </summary>
+    private void Fight(Islander f, double dt)
     {
-        var target = Fighters
-            .Where(o => o != f && o.IsAlive && o.HiddenSeconds <= 0 && Distance(o.X, o.Z, f.X, f.Z) < AttackRange)
-            .MinBy(o => Distance(o.X, o.Z, f.X, f.Z));
-        if (target is null || !f.TakeEnergy(15))
+        if (f.LungeSeconds > 0)
         {
-            return false;
+            Lunge(f, dt);
+            return;
         }
-        f.Heading = Math.Atan2(target.X - f.X, target.Z - f.Z);
-        Hit(f, target, 17, push: 9);
-        return true;
+        if (!f.IsFree)
+        {
+            f.Aim = null;
+            return;
+        }
+        if (f.Aim is { } target)
+        {
+            if ((f.ImpactIn -= dt) <= 0)
+            {
+                f.Aim = null;
+                if (Distance(target.X, target.Z, f.X, f.Z) < Reach + 0.5)
+                {
+                    Hit(f, target, f.Blow);
+                }
+            }
+            return;
+        }
+        if (f.Charges > 0 && f.ChargeIn <= 0 && Opponent(f, LungeRange) is { } prey)
+        {
+            f.Charges--;
+            f.ChargeIn = 0.7;
+            f.LungeSeconds = 0.8;
+            f.HiddenSeconds = 0;
+            f.Rival = f.Aim = prey;
+            Swing(f, prey, Blow.Kick);
+            return;
+        }
+        if (RoundTime < PeaceSeconds || f.HiddenSeconds > 0 || f.RunSeconds > 0)
+        {
+            f.Rival = null;
+            return;
+        }
+        if ((f.LookIn -= dt) <= 0 || f.Rival is not { IsAlive: true })
+        {
+            f.LookIn = 0.4 + 0.4 * Dice.NextDouble();
+            f.Rival = FindRival(f);
+        }
+        if (f.Rival is { FloorSeconds: <= 0, SafeSeconds: <= 0, AirSeconds: <= 0 } rival && f.HitIn <= 0
+            && Distance(rival.X, rival.Z, f.X, f.Z) < Reach)
+        {
+            var blow = (Blow)(f.Combo % 3);
+            f.HitIn = blow == Blow.Smash ? 1.5 : 0.62 + 0.2 * Dice.NextDouble();
+            f.ImpactIn = ImpactDelay;
+            f.Aim = rival;
+            Swing(f, rival, blow);
+        }
     }
 
-    private void Hit(Islander from, Islander to, double damage, double push)
+    /// <summary>Con poca vida evita pelear, según sus reflejos.</summary>
+    private Islander? FindRival(Islander f)
     {
-        if (to.AirSeconds > 0)
+        if (f.Health < 30 && Dice.NextDouble() < f.Wits)
+        {
+            return null;
+        }
+        // Todos quieren tumbar a quien va ganando: ni pegar más ni regalar más da ventaja para siempre.
+        Islander? best = null;
+        var range = 6.5;
+        foreach (var other in crowd.Near(f.X, f.Z))
+        {
+            if (other != f && other.IsAlive && other.HiddenSeconds <= 0 && other.FloorSeconds <= 0
+                && Distance(other.X, other.Z, f.X, f.Z) * (other == champion ? 0.8 : 1) is var distance && distance < range)
+            {
+                (best, range) = (other, distance);
+            }
+        }
+        return best;
+    }
+
+    private static void Swing(Islander f, Islander at, Blow blow)
+    {
+        f.Swings++;
+        f.Blow = blow;
+        f.Heading = Math.Atan2(at.X - f.X, at.Z - f.Z);
+    }
+
+    private void Lunge(Islander f, double dt)
+    {
+        f.LungeSeconds -= dt;
+        if (f.Aim is not { IsAlive: true } target || f.LungeSeconds <= 0)
+        {
+            f.LungeSeconds = 0;
+            f.Aim = null;
+            return;
+        }
+        var distance = Math.Max(0.01, Distance(target.X, target.Z, f.X, f.Z));
+        f.Heading = Math.Atan2(target.X - f.X, target.Z - f.Z);
+        if (distance > 1.1)
+        {
+            var step = Math.Min(distance - 1, LungeSpeed * dt);
+            f.X += (target.X - f.X) / distance * step;
+            f.Z += (target.Z - f.Z) / distance * step;
+            return;
+        }
+        f.LungeSeconds = 0;
+        f.Aim = null;
+        Hit(f, target, Blow.Kick);
+    }
+
+    private void Hit(Islander from, Islander to, Blow blow)
+    {
+        if (to.AirSeconds > 0 || to.SafeSeconds > 0 || to.FloorSeconds > 0)
         {
             return;
         }
-        to.Hurt(damage * (to.GuardSeconds > 0 ? 0.3 : 1));
-        to.LastHitBy = from;
+        var (damage, push) = blow switch
+        {
+            Blow.Jab => (2.5, 2.2),
+            Blow.Cross => (3.2, 3),
+            Blow.Smash => (6, 8.5),
+            _ => (7, 10),
+        };
+        var isGuarding = to.GuardSeconds > 0;
+        to.Hurt(damage * (isGuarding ? 0.25 : 1));
+        to.Hurts++;
+        to.HurtBlow = blow;
+        to.HurtBy = to.LastHitBy = from;
         to.LastHitAt = RoundTime;
         from.Score += (int)damage;
-        var distance = Math.Max(0.3, Distance(to.X, to.Z, from.X, from.Z));
-        to.PushX += (to.X - from.X) / distance * push;
-        to.PushZ += (to.Z - from.Z) / distance * push;
+        from.Combo++;
+        from.ComboSeconds = 2.5;
+        Push(to, from.X, from.Z, isGuarding ? push * 0.3 : push);
+        if (isGuarding)
+        {
+            return;
+        }
+        to.Combo = 0;
+        to.HiddenSeconds = 0;
+        if (blow >= Blow.Smash)
+        {
+            to.FloorSeconds = 1.1;
+        }
+        else
+        {
+            to.StaggerSeconds = 0.28;
+        }
     }
 
-    /// <summary>Quien se cruza con otro se empuja: mantiene viva la partida sin que nadie escriba.</summary>
-    private void Spar()
+    private static void Push(Islander f, double x, double z, double force)
     {
-        Islander[] alive = [.. Fighters.Where(f => f.IsAlive && f.HiddenSeconds <= 0)];
-        for (var i = 0; i < alive.Length; i++)
+        var distance = Math.Max(0.3, Distance(f.X, f.Z, x, z));
+        f.PushX += (f.X - x) / distance * force;
+        f.PushZ += (f.Z - z) / distance * force;
+    }
+
+    /// <summary>Un regalo grande despeja alrededor: aparta y tumba, con poco daño.</summary>
+    private void Shockwave(Islander f, double radius)
+    {
+        foreach (var other in Fighters.Where(o => o != f && o.IsAlive && Distance(o.X, o.Z, f.X, f.Z) < radius).ToList())
         {
-            for (var j = i + 1; j < alive.Length; j++)
-            {
-                var (a, b) = (alive[i], alive[j]);
-                if (Math.Abs(a.X - b.X) > 1.3 || Math.Abs(a.Z - b.Z) > 1.3 || Distance(a.X, a.Z, b.X, b.Z) > 1.3)
-                {
-                    continue;
-                }
-                if (a.HitIn <= 0 && b.IsAlive)
-                {
-                    a.HitIn = 1.4;
-                    Hit(a, b, 4, push: 4);
-                }
-                if (b.HitIn <= 0 && a.IsAlive)
-                {
-                    b.HitIn = 1.4;
-                    Hit(b, a, 4, push: 4);
-                }
-            }
+            Hit(f, other, Blow.Smash);
         }
     }
 
@@ -641,6 +899,11 @@ public sealed class ArenaSession(GameSettings settings, int number) : ArcadeSess
             {
                 by.Eliminations++;
                 by.Score += 50;
+            }
+            knockouts.Add(new Knockout(outs, by?.Username, f.Username));
+            if (knockouts.Count > 3)
+            {
+                knockouts.RemoveAt(0);
             }
             Tell(new Moment(MomentKind.Eliminated, MomentPriority.Elimination, f.Username, by?.Username, AliveCount));
         }

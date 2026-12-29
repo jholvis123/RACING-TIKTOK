@@ -63,6 +63,7 @@ public class ArcadeTests(ITestOutputHelper output)
                 if (random.NextDouble() < 0.05 / every)
                 {
                     session.Handle(Event(i, LiveEventType.Comment, orders[random.Next(orders.Length)]), 1);
+                    session.Handle(Event(i, LiveEventType.Like, likes: 12), 12);
                 }
             }
             session.Step();
@@ -104,20 +105,23 @@ public class ArcadeTests(ITestOutputHelper output)
     [InlineData(GameKind.Zombies, 10)]
     [InlineData(GameKind.Zombies, 50)]
     [InlineData(GameKind.Zombies, 200)]
+    [InlineData(GameKind.Zombies, 500)]
     [InlineData(GameKind.Arena, 1)]
     [InlineData(GameKind.Arena, 10)]
     [InlineData(GameKind.Arena, 50)]
     [InlineData(GameKind.Arena, 200)]
+    [InlineData(GameKind.Arena, 500)]
     public void Una_partida_completa_siempre_termina_con_resultado(GameKind game, int players)
     {
-        var settings = new GameSettings { CountdownSeconds = 1, RoundSeconds = game == GameKind.Zombies ? 420 : 240 };
-        foreach (var every in new[] { 0.0, 15, 5 })
+        var settings = new GameSettings { CountdownSeconds = 1, MaxPlayers = 500, RoundSeconds = game == GameKind.Zombies ? 300 : 160 };
+        // Con 500 basta el caso más cargado.
+        foreach (var every in players == 500 ? [5] : new[] { 0.0, 15, 5 })
         {
             var session = Create(game, settings, players);
             var watch = Stopwatch.StartNew();
             var seconds = Play(session, players, every, seed: players);
             var result = Assert.IsType<RoundResult>(session.Result);
-            var wave = session is ZombieSession z ? $" oleada {z.Wave}/{z.Waves} base {z.BaseHealth:F0}" : "";
+            var wave = session is ZombieSession z ? $" oleada {z.Wave}/{z.Waves} en pie {z.TeamHealth:P0}" : "";
             output.WriteLine($"{game} {players} cada {every}s: {seconds:F0}s ganó={result.Won} {result.Winner}{wave} · {watch.Elapsed.TotalMilliseconds / (seconds * 20):F3} ms/paso");
             Assert.InRange(seconds, 15, settings.RoundSeconds + 1);
             Assert.Equal(players, result.Standings.Count);
@@ -175,7 +179,8 @@ public class ArcadeTests(ITestOutputHelper output)
     [Fact]
     public void Quien_llega_tarde_a_la_isla_juega_la_siguiente()
     {
-        var session = RunningArena(3);
+        var session = RunningArena(3, new GameSettings { RoundSeconds = 10 });
+        Run(session, 4);
         session.Handle(Event(9, LiveEventType.Join), 1);
         Assert.Equal(3, session.Ranking.Count);
         session.Restart();
@@ -214,8 +219,164 @@ public class ArcadeTests(ITestOutputHelper output)
         fallen.Status = FighterStatus.Down;
         ((Survivor)fallen).BleedSeconds = 20;
         Assert.Equal(EventOutcome.Accepted, session.Handle(Event(1, LiveEventType.Comment, "rescatar"), 1));
+        Run(session, 6); // Llega hasta él y termina de levantarlo.
         Assert.True(fallen.IsAlive);
         Assert.Contains(session.TakeMoments(), m => m.Kind == MomentKind.PlayerRescued);
+    }
+
+    private static ZombieSession RunningZombies(int players, GameSettings? settings = null)
+    {
+        var session = new ZombieSession((settings ?? new GameSettings()) with { CountdownSeconds = 0.1, MinFighters = 0 }, 1);
+        for (var i = 0; i < players; i++)
+        {
+            session.Handle(Event(i, LiveEventType.Join), 1);
+        }
+        Run(session, 0.3);
+        return session;
+    }
+
+    [Fact]
+    public void Un_caido_se_levanta_tocando_la_pantalla()
+    {
+        var session = RunningZombies(1);
+        var fallen = (Survivor)FighterOf(session, 0);
+        (fallen.Status, fallen.BleedSeconds) = (FighterStatus.Down, 20);
+        session.Handle(Event(0, LiveEventType.Like, likes: 15), 15);
+        Assert.False(fallen.IsAlive);
+        session.Handle(Event(0, LiveEventType.Like, likes: 15), 15);
+        Assert.True(fallen.IsAlive);
+    }
+
+    [Fact]
+    public void Los_zombis_rodean_al_grupo_y_nadie_atraviesa_las_casas()
+    {
+        var session = RunningZombies(12);
+        var sides = new HashSet<int>();
+        for (var i = 0; i < 20 * 25; i++)
+        {
+            session.Step();
+            foreach (var z in session.Zombies.Where(z => z.RiseSeconds > Zombie.RiseTime - 0.1))
+            {
+                sides.Add((int)(Math.Atan2(z.Z - session.RallyZ, z.X - session.RallyX) / (Math.PI / 2) + 2));
+            }
+            foreach (var f in session.Ranking)
+            {
+                var (x, z) = TownMap.Default.Clear(f.X, f.Z, 0.3);
+                Assert.Equal((f.X, f.Z), (x, z));
+            }
+        }
+        Assert.Equal(4, sides.Count);
+    }
+
+    [Fact]
+    public void Tocar_dispara_mas_y_una_rosa_es_una_granada()
+    {
+        static int Score(bool taps)
+        {
+            var session = RunningZombies(6);
+            for (var s = 0; s < 9; s++)
+            {
+                for (var i = 0; taps && i < 6; i++)
+                {
+                    session.Handle(Event(i, LiveEventType.Like, likes: 5), 5);
+                }
+                Run(session, 1);
+            }
+            return session.Ranking.Sum(f => ((Survivor)f).Kills);
+        }
+        Assert.True(Score(taps: true) > Score(taps: false));
+
+        var session = RunningZombies(3);
+        Run(session, 5);
+        session.Handle(Event(0, LiveEventType.Gift, gift: new Gift("5655", "Rosa", 1, 1)), 1);
+        Run(session, 0.2);
+        Assert.NotEmpty(session.Blasts);
+    }
+
+    [Fact]
+    public void Una_rosa_embiste_y_tumba_al_mas_cercano()
+    {
+        var session = RunningArena(2);
+        var (from, to) = ((Islander)FighterOf(session, 0), (Islander)FighterOf(session, 1));
+        (from.X, from.Z, to.X, to.Z) = (0, 0, 6, 0);
+        session.Handle(Event(0, LiveEventType.Gift, gift: new Gift("5655", "Rosa", 1, 1)), 1);
+        Run(session, 0.7);
+        Assert.Equal((1, Blow.Kick, from.Id), (to.Hurts, to.HurtBlow, to.HurtById));
+        Assert.True(to.Health < 100 && to.FloorSeconds > 0 && to.X > 6);
+    }
+
+    [Fact]
+    public void Tocar_en_la_isla_aleja_del_rival()
+    {
+        var session = RunningArena(2);
+        var (runner, rival) = ((Islander)FighterOf(session, 0), (Islander)FighterOf(session, 1));
+        (runner.X, runner.Z, rival.X, rival.Z) = (0, 0, 2, 0);
+        session.Handle(Event(0, LiveEventType.Like, likes: 10), 10);
+        Run(session, 1.5);
+        Assert.True(runner.X < -4);
+    }
+
+    [Fact]
+    public void Quien_llega_tarde_ocupa_el_sitio_de_un_bot()
+    {
+        var session = new ArenaSession(new GameSettings { CountdownSeconds = 0.1, MinFighters = 40, RoundSeconds = 60 }, 1);
+        session.Handle(Event(0, LiveEventType.Join), 1);
+        Run(session, 19);
+        var alive = session.AliveCount;
+        session.Handle(Event(1, LiveEventType.Like, likes: 3), 3);
+        session.Step();
+        Assert.Equal((2, alive), (session.HumanCount, session.AliveCount));
+        Assert.True(FighterOf(session, 1).IsAlive);
+    }
+
+    [Fact]
+    public void Sin_publico_juegan_los_bot_y_no_se_guarda_nada()
+    {
+        var session = new ArenaSession(new GameSettings { CountdownSeconds = 0.1, Showcase = true, RoundSeconds = 20 }, 1);
+        Run(session, 5);
+        Assert.Equal((RoundStatus.Running, 0, 8), (session.Status, session.HumanCount, session.Ranking.Count));
+        Assert.DoesNotContain(session.TakeMoments(), m => m.Kind != MomentKind.RoundSoon);
+        Run(session, 21);
+        Assert.Empty(session.Result?.Standings ?? []);
+    }
+
+    [Fact]
+    public void Quien_cayo_ayuda_con_sus_toques()
+    {
+        var session = RunningArena(4);
+        FighterOf(session, 0).Health = 0;
+        Run(session, 0.1);
+        Assert.Equal(FighterStatus.Out, FighterOf(session, 0).Status);
+        var before = session.Crates.Count;
+        session.Handle(Event(0, LiveEventType.Like, likes: 30), 30);
+        Assert.InRange(session.CrowdHelp, 0.5, 0.99);
+        session.Handle(Event(0, LiveEventType.Like, likes: 30), 30);
+        Assert.Equal(before + 1, session.Crates.Count);
+    }
+
+    [Fact]
+    public void Quien_regala_mucho_no_tiene_la_victoria_asegurada()
+    {
+        var wins = 0;
+        for (var number = 1; number <= 12; number++)
+        {
+            var session = new ArenaSession(new GameSettings { CountdownSeconds = 0.1, MinFighters = 0, RoundSeconds = 160 }, number);
+            for (var i = 0; i < 20; i++)
+            {
+                session.Handle(Event(i, LiveEventType.Join), 1);
+            }
+            for (var s = 0; session.Status != RoundStatus.Finished; s++)
+            {
+                if (s % 5 == 0)
+                {
+                    session.Handle(Event(0, LiveEventType.Gift, gift: new Gift("5655", "Rosa", 1, 1)), 1);
+                }
+                Run(session, 1);
+            }
+            wins += session.Result!.Winner == "demo_0" ? 1 : 0;
+        }
+        output.WriteLine($"Gana {wins} de 12 con una rosa cada 5 s, entre 20.");
+        Assert.InRange(wins, 0, 9);
     }
 
     [Fact]

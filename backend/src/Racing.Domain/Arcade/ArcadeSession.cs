@@ -36,11 +36,15 @@ public interface IArcadeSession
     RoundResult? Result { get; }
     int HumanCount { get; }
 
+    /// <summary>Lo que falta para la próxima ayuda de quienes solo pueden tocar, de 0 a 1.</summary>
+    double CrowdHelp { get; }
+
     EventOutcome Handle(LiveEvent liveEvent, int units);
     void Step();
     void Start();
     void Finish();
     void Restart();
+    GameSettings Settings { get; }
     void Configure(GameSettings changed);
     void ReportViewers(int count);
     IReadOnlyList<Moment> TakeMoments();
@@ -61,6 +65,11 @@ public abstract class ArcadeSession<TFighter> : IArcadeSession
     private const int MaxMoments = 100;
     private const int MaxViewers = 5000;
     private const int LikesPerEnergy = 2;
+    private const double SpotlightSeconds = 6;
+    private const double ShowcaseWait = 4;
+
+    /// <summary>Toques de quienes están fuera para mandar una ayuda; crece con la gente que toca.</summary>
+    private const int TapsPerHelp = 40;
 
     private static readonly string[] Palette =
     [
@@ -81,6 +90,7 @@ public abstract class ArcadeSession<TFighter> : IArcadeSession
     private int joined;
     private int? reportedViewers;
     private double phaseSeconds;
+    private double crowdTaps;
 
     private sealed class Viewer(string username, string color)
     {
@@ -108,6 +118,8 @@ public abstract class ArcadeSession<TFighter> : IArcadeSession
     public IReadOnlyList<Fighter> Ranking { get; private set; } = [];
     public RoundResult? Result { get; private set; }
     public int HumanCount => byId.Values.Count(f => !f.IsBot);
+    public double CrowdHelp => crowdTaps / TapsNeeded;
+    private double TapsNeeded => TapsPerHelp + byId.Values.Count(f => !f.IsBot && !f.IsAlive) * 4;
 
     public double RemainingSeconds => Status switch
     {
@@ -117,7 +129,7 @@ public abstract class ArcadeSession<TFighter> : IArcadeSession
         _ => 0,
     };
 
-    protected GameSettings Settings { get; private set; }
+    public GameSettings Settings { get; private set; }
 
     /// <summary>Azar de la partida: con los mismos sucesos se repite igual.</summary>
     protected Random Dice { get; private set; }
@@ -144,6 +156,22 @@ public abstract class ArcadeSession<TFighter> : IArcadeSession
     protected abstract bool Obey(TFighter fighter, GameCommand command);
     protected abstract double CooldownOf(GameCommand command);
     protected abstract void Empower(TFighter fighter, GiftTier tier);
+
+    /// <summary>Toques en la pantalla de quien participa.</summary>
+    protected abstract void Tap(TFighter fighter, int likes);
+
+    /// <summary>Efecto inmediato de cada unidad de regalo, también de la más pequeña.</summary>
+    protected abstract void Throw(TFighter fighter, int units);
+
+    /// <summary>Ayuda que consiguen con sus toques quienes están fuera.</summary>
+    protected abstract void HelpFromCrowd();
+
+    /// <summary>Quien llega tarde continúa donde estaba un BOT.</summary>
+    protected virtual void Inherit(TFighter from, TFighter to)
+    {
+        (to.X, to.Z, to.Heading) = (from.X, from.Z, from.Heading);
+        to.Health = Math.Max(from.Health, to.MaxHealth * 0.7); // Entrar para caer al instante no invita a quedarse.
+    }
     protected abstract IEnumerable<TFighter> Rank(IEnumerable<TFighter> fighters);
     protected abstract void ClearWorld();
     protected abstract void Happen(SpecialEvent special);
@@ -177,6 +205,10 @@ public abstract class ArcadeSession<TFighter> : IArcadeSession
         }
         var viewer = Recognize(liveEvent);
         var fighter = EnsureFighter(liveEvent.PlayerId, viewer);
+        if (fighter is not null && liveEvent.Type != LiveEventType.Join)
+        {
+            fighter.ActiveSeconds = SpotlightSeconds;
+        }
         switch (liveEvent.Type)
         {
             case LiveEventType.Gift:
@@ -185,6 +217,10 @@ public abstract class ArcadeSession<TFighter> : IArcadeSession
                 if (fighter is not null)
                 {
                     fighter.Energy = Math.Min(Fighter.MaxEnergy, fighter.Energy + (double)liveEvent.Likes / LikesPerEnergy);
+                }
+                if (Status == RoundStatus.Running)
+                {
+                    ReceiveTaps(fighter, liveEvent.Likes);
                 }
                 return EventOutcome.Accepted;
             case LiveEventType.Comment:
@@ -239,7 +275,8 @@ public abstract class ArcadeSession<TFighter> : IArcadeSession
         phaseSeconds += StepSeconds;
         switch (Status)
         {
-            case RoundStatus.Waiting when Settings.AutoStart && HumanCount > 0:
+            case RoundStatus.Waiting when Settings.AutoStart
+                && (HumanCount > 0 || (Settings.Showcase && phaseSeconds >= ShowcaseWait)):
                 Start();
                 break;
             case RoundStatus.Countdown when RemainingSeconds <= 0:
@@ -263,7 +300,9 @@ public abstract class ArcadeSession<TFighter> : IArcadeSession
 
     public IReadOnlyList<Moment> TakeMoments()
     {
-        Moment[] taken = [.. moments];
+        // Sin público, Luna solo invita a entrar: no retransmite una partida entre BOT.
+        var hasAudience = HumanCount > 0;
+        Moment[] taken = [.. moments.Where(m => hasAudience || m.Kind == MomentKind.RoundSoon)];
         moments.Clear();
         return taken;
     }
@@ -346,28 +385,53 @@ public abstract class ArcadeSession<TFighter> : IArcadeSession
             existing.Username = viewer.Username;
             return existing;
         }
-        if (Status == RoundStatus.Finished || (Status == RoundStatus.Running && !AcceptsLateFighters))
+        if (Status == RoundStatus.Finished)
         {
             return null; // Jugará la siguiente.
         }
-        if (byId.Count >= Settings.MaxPlayers)
+        // Una persona real siempre tiene sitio antes que un participante automático.
+        if (byId.Count >= Settings.MaxPlayers || (Status == RoundStatus.Running && !AcceptsLateFighters))
         {
-            // Una persona real siempre tiene sitio antes que un participante automático.
-            if (byId.Values.FirstOrDefault(f => f.IsBot) is not { } bot)
-            {
-                return null;
-            }
-            byId.Remove(bot.Id);
+            return byId.Values.FirstOrDefault(f => f.IsBot && f.IsAlive) is { } bot ? TakeOver(bot, id, viewer) : null;
         }
         else if (Status == RoundStatus.Countdown && byId.Count >= Settings.MinFighters
             && byId.Values.FirstOrDefault(f => f.IsBot) is { } spare)
         {
             byId.Remove(spare.Id);
         }
-        var fighter = Add(id, viewer.Username, viewer.Color, isBot: false);
-        Announce(LiveEventType.Join, viewer.Username);
-        Tell(new Moment(MomentKind.Welcome, MomentPriority.Chatter, viewer.Username));
+        return Welcome(Add(id, viewer.Username, viewer.Color, isBot: false));
+    }
+
+    private TFighter TakeOver(TFighter bot, PlayerId id, Viewer viewer)
+    {
+        var fighter = Create(id, viewer.Username, viewer.Color, joined++, isBot: false);
+        Inherit(bot, fighter);
+        byId.Remove(bot.Id);
+        byId.Add(id, fighter);
+        return Welcome(fighter);
+    }
+
+    private TFighter Welcome(TFighter fighter)
+    {
+        fighter.ActiveSeconds = SpotlightSeconds;
+        Announce(LiveEventType.Join, fighter.Username);
+        Tell(new Moment(MomentKind.Welcome, MomentPriority.Chatter, fighter.Username));
         return fighter;
+    }
+
+    private void ReceiveTaps(TFighter? fighter, int likes)
+    {
+        if (fighter is not null && fighter.Status != FighterStatus.Out)
+        {
+            Tap(fighter, likes);
+            return;
+        }
+        crowdTaps += likes;
+        if (crowdTaps >= TapsNeeded)
+        {
+            crowdTaps = 0;
+            HelpFromCrowd();
+        }
     }
 
     private TFighter Add(PlayerId id, string username, string color, bool isBot)
@@ -447,10 +511,17 @@ public abstract class ArcadeSession<TFighter> : IArcadeSession
         {
             Tell(new Moment(MomentKind.BigGift, MomentPriority.BigGift, viewer.Username, gift.Name, gift.Count));
         }
-        if (!Settings.GiftsEnabled || fighter is null || Status != RoundStatus.Running
-            || fighter.GiftPowers >= Settings.MaxGiftPowers || ElapsedSeconds < fighter.GiftReadyAt)
+        if (!Settings.GiftsEnabled || fighter is null || Status != RoundStatus.Running)
         {
-            return EventOutcome.Accepted; // Se agradece igual, sin más ventaja.
+            return EventOutcome.Accepted; // Se agradece igual.
+        }
+        if (tier == GiftTier.Normal)
+        {
+            Throw(fighter, units);
+        }
+        if (fighter.GiftPowers >= Settings.MaxGiftPowers || ElapsedSeconds < fighter.GiftReadyAt)
+        {
+            return EventOutcome.Accepted; // Sin más ventaja: el tope vale para todos.
         }
         fighter.GiftPowers++;
         fighter.GiftReadyAt = ElapsedSeconds + Settings.GiftPowerSeconds / 2;
@@ -482,6 +553,7 @@ public abstract class ArcadeSession<TFighter> : IArcadeSession
         RoundId = Guid.NewGuid();
         Dice = new Random(Number);
         Result = null;
+        crowdTaps = 0;
         byId.Clear();
         ClearWorld();
         Enter(RoundStatus.Waiting);

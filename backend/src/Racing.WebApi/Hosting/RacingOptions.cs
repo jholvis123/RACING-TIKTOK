@@ -27,6 +27,9 @@ public sealed class RacingOptions
 
     public RaceRules Rules { get; init; } = new();
 
+    /// <summary>Juego con el que arranca el servidor.</summary>
+    public GameKind FirstGame { get; init; } = GameKind.Racing;
+
     /// <summary>Ajustes de fábrica de zombis y de la isla. Los cambios del panel se guardan aparte.</summary>
     public Dictionary<GameKind, GameSettings> Games { get; init; } = [];
     public LunaOptions Luna { get; init; } = new();

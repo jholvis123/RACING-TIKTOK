@@ -23,6 +23,7 @@ public sealed record SessionPast(int LastRaceNumber, IReadOnlyList<LiveEvent> Ev
 public sealed class LiveSession
 {
     private const int FeedSize = 8;
+    private const int MaxCars = 200;
 
     /// <summary>Sucesos recordados para no procesarlos dos veces.</summary>
     public const int RememberedEvents = 20_000;
@@ -184,7 +185,8 @@ public sealed class LiveSession
             RaceSeconds = settings.RoundSeconds,
             ResultsSeconds = settings.ResultsSeconds,
             AutoStart = settings.AutoStart,
-            MaxRacers = settings.MaxPlayers,
+            // En la pista no caben más coches, aunque los otros juegos admitan más gente.
+            MaxRacers = Math.Min(MaxCars, settings.MaxPlayers),
             InactiveSeconds = settings.InactiveSeconds,
             BigGiftDiamonds = settings.BigGiftDiamonds,
             LegendaryGiftDiamonds = settings.LegendaryGiftDiamonds,

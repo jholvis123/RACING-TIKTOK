@@ -50,4 +50,5 @@ if (canSimulate)
     app.MapSimulator(isProtected: !app.Environment.IsDevelopment());
 }
 await app.RestoreRacingAsync();
+app.SelectFirstGame();
 await app.RunAsync();

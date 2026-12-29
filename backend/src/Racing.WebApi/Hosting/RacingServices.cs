@@ -74,6 +74,16 @@ public static class RacingServices
         return services;
     }
 
+    /// <summary>Tras retomar lo guardado, para que la numeración de las partidas continúe.</summary>
+    public static void SelectFirstGame(this WebApplication app)
+    {
+        var first = app.Services.GetRequiredService<RacingOptions>().FirstGame;
+        foreach (var game in app.Services.GetRequiredService<GameRegistry>().All.Where(g => g.Game != first))
+        {
+            game.Select(first);
+        }
+    }
+
     /// <summary>Retoma las sesiones guardadas. Si la base de datos falla, el servidor no arranca.</summary>
     public static async Task RestoreRacingAsync(this WebApplication app)
     {

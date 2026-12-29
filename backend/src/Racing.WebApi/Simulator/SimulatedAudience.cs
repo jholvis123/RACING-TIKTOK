@@ -65,7 +65,7 @@ public sealed class SimulatedAudience(Random random, TimeProvider clock)
     private static string[] WordsOf(GameKind game) => game switch
     {
         GameKind.Racing => ["TURBO", "ESCUDO", "IZQUIERDA", "DERECHA", "SALTO", "REPARAR"],
-        GameKind.Zombies => ["ATACAR", "ATACAR", "ATACAR", "DEFENDER", "CURAR", "RECARGAR", "RESCATAR", "RECOGER", "REPARAR", "ESCONDERSE"],
+        GameKind.Zombies => ["ATACAR", "ATACAR", "ATACAR", "DEFENDER", "CURAR", "RECARGAR", "RESCATAR", "RECOGER", "RECOGER", "REPARAR", "CORRER", "IZQUIERDA", "DERECHA"],
         _ => ["CORRER", "SALTAR", "IZQUIERDA", "DERECHA", "ESCONDERSE", "ATACAR", "ATACAR", "DEFENDER", "CURAR"],
     };
 

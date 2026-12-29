@@ -2,4 +2,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Racing.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Una sola fuente: la pantalla dibuja las mismas casas con las que chocan los zombis. -->
+    <EmbeddedResource Include="..\..\..\frontend\src\app\game\zombies\town-map.json" LogicalName="town-map.json" />
+  </ItemGroup>
 </Project>

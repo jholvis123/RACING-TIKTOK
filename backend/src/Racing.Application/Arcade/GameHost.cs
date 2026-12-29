@@ -381,7 +381,7 @@ public sealed class GameHost
             game switch
             {
                 GameKind.Racing => "¡Cambiamos de juego! ¡Vamos a las carreras!",
-                GameKind.Zombies => "¡Cambiamos de juego! Esta noche toca defender la base de los zombis.",
+                GameKind.Zombies => "¡Cambiamos de juego! Esta noche los zombis tomaron el pueblo.",
                 _ => "¡Cambiamos de juego! Nos vamos a la isla, y solo quedará una persona en pie.",
             },
             [], 2, false, 10));

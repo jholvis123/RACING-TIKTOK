@@ -47,6 +47,9 @@ public abstract class Fighter(PlayerId id, string username, string color, int or
 
     /// <summary>Quedan segundos de ventaja por un regalo.</summary>
     public double PowerSeconds { get; internal set; }
+
+    /// <summary>Acaba de participar: la pantalla le da protagonismo.</summary>
+    public double ActiveSeconds { get; internal set; }
     internal int GiftPowers { get; set; }
     internal double GiftReadyAt { get; set; }
     public bool IsAlive => Status == FighterStatus.Alive;
@@ -93,6 +96,7 @@ public abstract class Fighter(PlayerId id, string username, string color, int or
     {
         Energy = Math.Min(MaxEnergy, Energy + energyPerSecond * dt);
         PowerSeconds = Math.Max(0, PowerSeconds - dt);
+        ActiveSeconds = Math.Max(0, ActiveSeconds - dt);
         if (Action is not null && (ActionSeconds -= dt) <= 0)
         {
             Action = null;

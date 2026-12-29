@@ -49,14 +49,14 @@ public static class CommandParser
         (GameCommand.Right, "derecha der right"),
         (GameCommand.Jump, "salto saltar salta jump"),
         (GameCommand.Repair, "reparar repara repair"),
-        (GameCommand.Attack, "atacar ataca ataque disparar dispara attack"),
+        (GameCommand.Attack, "atacar ataca ataque disparar dispara golpear golpea pegar pega attack"),
         (GameCommand.Defend, "defender defiende defensa cubrirme defend"),
         (GameCommand.Heal, "curar cura curarme heal"),
         (GameCommand.Reload, "recargar recarga reload"),
         (GameCommand.Rescue, "rescatar rescata revivir revive rescue"),
         (GameCommand.Collect, "recoger recoge suministros collect"),
         (GameCommand.Hide, "esconderse escondete esconder esconderme ocultar hide"),
-        (GameCommand.Run, "correr corre run"),
+        (GameCommand.Run, "correr corre huir huye escapar escapa run"),
         (GameCommand.Soldier, "soldado"),
         (GameCommand.Medic, "medico medica doctor"),
         (GameCommand.Engineer, "ingeniero ingeniera"),
@@ -74,7 +74,8 @@ public static class CommandParser
         [
             GameCommand.Join, GameCommand.Attack, GameCommand.Defend, GameCommand.Heal, GameCommand.Reload,
             GameCommand.Rescue, GameCommand.Collect, GameCommand.Hide, GameCommand.Repair, GameCommand.Soldier,
-            GameCommand.Medic, GameCommand.Engineer, GameCommand.Scout, GameCommand.Sniper,
+            GameCommand.Medic, GameCommand.Engineer, GameCommand.Scout, GameCommand.Sniper, GameCommand.Run,
+            GameCommand.Left, GameCommand.Right,
         ],
         [GameKind.Arena] =
         [

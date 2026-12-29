@@ -11,7 +11,11 @@ public sealed record GameSettings
 
     /// <summary>Encadena partidas mientras haya participantes.</summary>
     public bool AutoStart { get; init; } = true;
+
+    /// <summary>Sin público juegan los BOT: quien abre el LIVE encuentra siempre acción, no una espera.</summary>
+    public bool Showcase { get; init; }
     public int MaxPlayers { get; init; } = 200;
+    public const int PlayerLimit = 500;
 
     /// <summary>Con menos gente se completa con participantes automáticos, siempre identificados como BOT.</summary>
     public int MinFighters { get; init; } = 8;
@@ -49,9 +53,9 @@ public sealed record GameSettings
         {
             return "La partida debe durar entre 1 segundo y 30 minutos.";
         }
-        if (MaxPlayers is < 1 or > 200 || MinFighters is < 0 or > 50 || MinFighters > MaxPlayers)
+        if (MaxPlayers is < 1 or > PlayerLimit || MinFighters is < 0 or > 50 || MinFighters > MaxPlayers)
         {
-            return "Admite de 1 a 200 participantes, y hasta 50 automáticos.";
+            return $"Admite de 1 a {PlayerLimit} participantes, y hasta 50 automáticos.";
         }
         if (Waves is < 1 or > 12 || MaxGiftPowers is < 0 or > 50 || GiftPowerSeconds is < 0 or > 300)
         {

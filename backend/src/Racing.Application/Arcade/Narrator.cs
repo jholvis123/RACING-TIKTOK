@@ -75,13 +75,13 @@ public sealed class Narrator
             ],
             GameKind.Zombies =>
             [
-                "Aquí base Luna. La horda se acerca y necesito a todo el equipo. Escribe atacar, curar, reparar o rescatar.",
+                "El pueblo está lleno de zombis y salen por todos lados. Toca la pantalla para disparar más rápido, o escribe atacar.",
                 "Supervivientes, revisen su munición. Pueden elegir clase escribiendo soldado, médico, ingeniero, explorador o francotirador.",
-                "Atención, equipo: nadie sobrevive solo esta noche. Escribe jugar para entrar a la base.",
+                "Atención, equipo: nadie sobrevive solo esta noche. Escribe jugar y ya estás dentro.",
             ],
             _ =>
             [
-                "¡Bienvenidos a la isla! Solo uno quedará en pie. Escribe correr, saltar, atacar, defender o curar.",
+                "¡Bienvenidos a la isla! Solo uno quedará en pie. Toca la pantalla para correr y escribe atacar para embestir.",
                 "La tormenta se está formando sobre la isla. Escribe jugar para entrar antes de que empiece.",
                 "¿Listos para sobrevivir? Recuerden: con saltar esquivan los temblores y las trampas.",
             ],
@@ -89,13 +89,13 @@ public sealed class Narrator
         MomentKind.RoundStarted => game switch
         {
             GameKind.Racing => ["¡Luces verdes y arrancamos! {n} coches en pista.", "¡Y salen disparados! Ojo con el aceite y las rocas."],
-            GameKind.Zombies => ["¡Cierren las puertas! Somos {n} y ya se oyen los primeros pasos.", "Todos a sus puestos. Que nadie abandone la barrera."],
+            GameKind.Zombies => ["¡Somos {n} y la tierra ya se mueve! No se separen.", "¡A las calles! Busquen las cajas verdes: dan mejores armas."],
             _ => ["¡Empieza la supervivencia! {n} participantes y una sola corona.", "¡A correr! Desde ahora la isla decide quién se queda."],
         },
         MomentKind.BigGift => game switch
         {
             GameKind.Racing => ["¡Qué detalle, {0}! Ese regalo enciende el turbo de tu coche.", "¡Gracias, {0}! Miren cómo sale disparado ese coche."],
-            GameKind.Zombies => ["¡{0} manda refuerzos! Llega una torreta y se refuerza la barrera.", "¡Gracias, {0}! Tu ayuda acaba de salvar media base."],
+            GameKind.Zombies => ["¡{0} manda refuerzos! Llegan una torreta y armas nuevas.", "¡Gracias, {0}! Tu ayuda acaba de salvar a medio equipo."],
             _ => ["¡{0} recibe un escudo y caen suministros para todos! Muchas gracias.", "¡Gracias, {0}! Se viene una lluvia de suministros."],
         },
         MomentKind.Winner when m.Name is null => [],
@@ -114,13 +114,13 @@ public sealed class Narrator
             ],
         MomentKind.CollectiveWin =>
         [
-            "¡Lo logramos! ¡La base sigue en pie! La persona más valiosa del equipo fue {0}.",
+            "¡Lo logramos! ¡El pueblo es nuestro! La persona más valiosa del equipo fue {0}.",
             "¡Amanece y seguimos aquí! Gran trabajo de todos, y en especial de {0}.",
         ],
         MomentKind.CollectiveLoss =>
         [
-            "La base ha caído. Pelearon con todo, y {0} aguantó como nadie. ¿Lo intentamos otra vez?",
-            "Nos superaron esta vez. La próxima, más gente reparando la barrera. {0}, gran partida.",
+            "La horda se queda con el pueblo. Pelearon con todo, y {0} aguantó como nadie. ¿Lo intentamos otra vez?",
+            "Nos superaron esta vez. La próxima, más gente rescatando. {0}, gran partida.",
         ],
         MomentKind.LeaderChanged =>
         [
@@ -146,10 +146,10 @@ public sealed class Narrator
         ],
         MomentKind.WaveStarted => m.Amount == 1
             ? ["¡Primera oleada! Mantengan la calma y disparen.", "¡Ahí vienen! Oleada número uno."]
-            : ["¡Oleada {n}! Vienen más y con más ganas.", "¡Atentos, empieza la oleada {n}! Reparen la barrera."],
+            : ["¡Oleada {n}! Vienen más y con más ganas.", "¡Atentos, empieza la oleada {n}! Toquen la pantalla y disparen."],
         MomentKind.WaveCleared =>
         [
-            "¡Oleada {n} superada! Respiren, recarguen y reparen.",
+            "¡Oleada {n} superada! Respiren y busquen armas.",
             "¡Limpio! La oleada {n} es historia. Unos segundos de descanso.",
         ],
         MomentKind.BossArrived =>
@@ -160,15 +160,15 @@ public sealed class Narrator
         MomentKind.BossDefeated => m.Name is null
             ? ["¡El gigante ha caído!"]
             : ["¡Cayó el gigante! El golpe final fue de {0}.", "¡{0} remata al jefe! ¡Increíble!"],
-        MomentKind.BaseInDanger => ["¡El generador está en peligro! ¡Todos a defender la base!"],
+        MomentKind.TeamInDanger => ["¡Solo quedan {n} en pie! ¡Rescaten a los caídos!", "¡Esto se pone feo! Quedan {n}. Si caíste, toca la pantalla para levantarte."],
         MomentKind.BarricadeBroken =>
         [
-            "¡Han roto la barrera! Necesito gente escribiendo reparar.",
-            "¡Entran por la barrera! ¡Ataquen y reparen!",
+            "¡Rompieron una barricada! Con reparar levantas otra.",
+            "¡Se acabó esa barricada! ¿Quién pone la siguiente?",
         ],
         MomentKind.PlayerDown =>
         [
-            "¡{0} ha caído! Que alguien escriba rescatar.",
+            "¡{0} ha caído! Toca la pantalla para levantarte.",
             "¡Perdemos a {0}! Todavía pueden rescatarle.",
         ],
         MomentKind.PlayerRescued =>
@@ -176,12 +176,17 @@ public sealed class Narrator
             "¡{1} rescata a {0}! Así se juega en equipo.",
             "¡{0} vuelve a la pelea gracias a {1}!",
         ],
+        MomentKind.PlayerRose =>
+        [
+            "¡{0} se levanta y vuelve a la pelea!",
+            "¡{0} no se rinde! Otra vez en pie.",
+        ],
         MomentKind.SupplyDrop => game == GameKind.Zombies
-            ? ["¡Suministros en la base! Escribe recoger.", "Llegó una caja con munición. ¿Quién la recoge?"]
+            ? ["¡Cajas con armas! Escribe recoger.", "Llegaron armas mejores. ¿Quién las recoge?"]
             : ["¡Caen suministros! El primero en llegar se los queda.", "Cajas nuevas en la isla. Cúrate mientras puedas."],
         MomentKind.HordeEvent => m.Detail == "niebla"
             ? ["Se levanta la niebla. Casi no vemos. Mucho cuidado."]
-            : ["¡Vienen corriendo! ¡Zombis rápidos por la avenida!"],
+            : ["¡Vienen corriendo! ¡Zombis rápidos!"],
         MomentKind.ZoneMoves =>
         [
             "¡La zona segura se cierra! Quedan {n}. ¡Corran!",
