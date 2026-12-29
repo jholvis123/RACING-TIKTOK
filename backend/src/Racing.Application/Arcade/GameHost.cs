@@ -11,7 +11,9 @@ public sealed record VoteDto(double RemainingSeconds, IReadOnlyList<VoteOptionDt
 public sealed record VoteOptionDto(int Number, GameKind Game, int Votes);
 
 /// <summary>Lo que se está emitiendo: qué juego, si está en pausa y si hay votación.</summary>
-public sealed record StageState(string SessionId, GameKind Game, bool Paused, VoteDto? Vote, LunaState Luna, string? LunaScreen);
+/// <param name="LunaRoom">El juego espera y se ve el cuarto de Luna a pantalla completa.</param>
+public sealed record StageState(
+    string SessionId, GameKind Game, bool Paused, VoteDto? Vote, LunaState Luna, string? LunaScreen, bool LunaRoom);
 
 public sealed record RoundSummary(
     Guid Id, GameKind Game, int Number, DateTimeOffset StartedAt, DateTimeOffset FinishedAt, int Participants, bool? Won, string? Winner);
@@ -89,6 +91,9 @@ public sealed class GameHost
     public GameKind Game { get; private set; } = GameKind.Racing;
     public bool IsPaused { get; private set; }
 
+    /// <summary>Se ve el cuarto de Luna. El juego espera tal como estaba, y todo el público habla con ella.</summary>
+    public bool IsInLunaRoom { get; private set; }
+
     /// <summary>Luna puede pedir suministros cuando la partida se queda tranquila.</summary>
     public bool LunaEvents { get; set; } = true;
 
@@ -152,6 +157,11 @@ public sealed class GameHost
             {
                 return EventOutcome.Duplicate;
             }
+            if (IsInLunaRoom)
+            {
+                luna.Forward(liveEvent);
+                return EventOutcome.Accepted;
+            }
             ShareWithLuna(liveEvent);
             if (votes is not null && TryVote(liveEvent))
             {
@@ -183,7 +193,35 @@ public sealed class GameHost
     {
         lock (gate)
         {
+            LeaveLunaRoom();
             Change(game);
+        }
+    }
+
+    /// <summary>Deja la partida esperando y enseña el cuarto de Luna.</summary>
+    /// <exception cref="InvalidOperationException">Luna no está.</exception>
+    public void ShowLunaRoom()
+    {
+        lock (gate)
+        {
+            if (lunaScreen is null || luna.State != LunaState.Connected)
+            {
+                throw new InvalidOperationException("Luna no está conectada.");
+            }
+            IsInLunaRoom = true;
+            votes = null;
+            narrator.Clear();
+            luna.Accompany(null);
+        }
+    }
+
+    /// <summary>La partida sigue donde se quedó.</summary>
+    private void LeaveLunaRoom()
+    {
+        if (IsInLunaRoom)
+        {
+            IsInLunaRoom = false;
+            luna.Accompany(Game);
         }
     }
 
@@ -191,6 +229,7 @@ public sealed class GameHost
     {
         lock (gate)
         {
+            LeaveLunaRoom();
             IsPaused = paused;
         }
     }
@@ -200,6 +239,7 @@ public sealed class GameHost
     {
         lock (gate)
         {
+            LeaveLunaRoom();
             IsPaused = false;
             if (arcade is null)
             {
@@ -228,6 +268,7 @@ public sealed class GameHost
     {
         lock (gate)
         {
+            LeaveLunaRoom();
             IsPaused = false;
             narrator.Clear();
             if (arcade is null)
@@ -273,6 +314,7 @@ public sealed class GameHost
             {
                 throw new InvalidOperationException("Ya hay una votación abierta.");
             }
+            LeaveLunaRoom();
             votes = [];
             voteEnds = seconds + VoteSeconds;
             luna.Narrate(new Narration(
@@ -286,8 +328,9 @@ public sealed class GameHost
         lock (gate)
         {
             seconds += elapsed.TotalSeconds;
+            Grant(luna.TakeWish());
             CloseVote();
-            if (IsPaused)
+            if (IsPaused || IsInLunaRoom)
             {
                 return 0;
             }
@@ -328,7 +371,7 @@ public sealed class GameHost
     {
         lock (gate)
         {
-            return new StageState(Id, Game, IsPaused, CurrentVote(), luna.State, lunaScreen);
+            return new StageState(Id, Game, IsPaused, CurrentVote(), luna.State, lunaScreen, IsInLunaRoom);
         }
     }
 
@@ -352,6 +395,21 @@ public sealed class GameHost
             }
             var race = Racing.Snapshot();
             return ($"{race.Status}", race.Racers.Count, race.RemainingSeconds, race.Viewers);
+        }
+    }
+
+    /// <summary>Lo pide quien presenta, por voz.</summary>
+    private void Grant(LunaWish? wish)
+    {
+        if (wish is { Game: { } game })
+        {
+            LeaveLunaRoom();
+            IsPaused = false;
+            Change(game);
+        }
+        else if (wish is not null && !IsInLunaRoom && lunaScreen is not null && luna.State == LunaState.Connected)
+        {
+            ShowLunaRoom();
         }
     }
 

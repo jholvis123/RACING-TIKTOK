@@ -14,7 +14,13 @@
         >
           {{ game.name }}
           <span class="block text-xs font-normal text-soft">
-            {{ game.id === now.game ? 'En pantalla' : 'Cambiar a este' }}
+            {{
+              game.id !== now.game
+                ? 'Cambiar a este'
+                : now.stage.lunaRoom
+                  ? 'Volver al juego'
+                  : 'En pantalla'
+            }}
           </span>
         </button>
       }
@@ -53,6 +59,15 @@
         <svg lucideListChecks class="mr-2 inline size-4"></svg>
         Votar el siguiente juego
       </button>
+      @if (now.stage.lunaScreen) {
+        <button
+          matButton="tonal"
+          [disabled]="now.stage.lunaRoom || now.stage.luna !== 'CONNECTED'"
+          (click)="order('luna')"
+        >
+          <svg lucideHouse class="mr-2 inline size-4"></svg>Ir al cuarto de Luna
+        </button>
+      }
     </div>
     @if (now.stage.vote; as vote) {
       <p class="mt-3 text-soft">

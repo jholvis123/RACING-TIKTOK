@@ -68,6 +68,8 @@ dotnet user-secrets set "Racing:Luna:Screen" "http://localhost:5090/escena?modo=
 
 Sin esos valores los juegos funcionan igual, sin narración. Con Luna en la pantalla del juego, cierra su ventana propia: si no, se oye dos veces.
 
+Con el micrófono de Luna encendido puedes cambiar lo que se ve sin tocar nada: «Luna, apaga el juego, ve a tu escritorio y enséñame ciberseguridad» deja la partida esperando y enseña su cuarto en la misma ventana; «Luna, volvamos al juego» o «Luna, vamos a los zombis» la retoma. El panel tiene el mismo botón.
+
 ### Guardar los resultados
 
 Desde `backend/src/Racing.WebApi/`, indica una sola vez tu SQL Server. La cadena queda en tu perfil de usuario, fuera del repositorio. Ejemplo con LocalDB en Windows:

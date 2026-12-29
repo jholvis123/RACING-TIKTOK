@@ -185,4 +185,6 @@ export interface StageState {
   readonly luna: 'OFF' | 'CONNECTED' | 'UNREACHABLE';
   /** Página de Luna que se muestra en una esquina. */
   readonly lunaScreen: string | null;
+  /** El juego espera y se ve el cuarto de Luna a pantalla completa. */
+  readonly lunaRoom: boolean;
 }

@@ -72,6 +72,7 @@ Todas las rutas empiezan por `/api/admin` y exigen `Racing:AdminKey`. La página
 | `GET /sessions/{sesión}/players` | Clasificación actual |
 | `POST /sessions/{sesión}/select` | Cambia de juego: `{ "game": "ARENA" }` (`RACING`, `ZOMBIES`) |
 | `POST /sessions/{sesión}/start`, `/pause`, `/resume`, `/finish`, `/restart` | Control de la partida |
+| `POST /sessions/{sesión}/luna` | El juego espera y se ve el cuarto de Luna. Se vuelve con `select` o `resume` |
 | `POST /sessions/{sesión}/vote` | El público elige el siguiente juego en 25 s |
 | `POST /sessions/{sesión}/event` | Provoca un suceso en zombis o isla |
 | `PUT /sessions/{sesión}/options` | Avisos a Luna y circuito fijo |

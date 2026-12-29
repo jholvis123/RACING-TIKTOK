@@ -6,7 +6,7 @@ Hub: `/hubs/racing`. Es de solo lectura: ningún mensaje del cliente modifica un
 |---|---|---|
 | `Watch(sesión)` | Cliente a servidor | Suscribe a la sesión y devuelve su `RaceSnapshot` actual. Falla si no existe |
 | `WatchStage(sesión)` | Cliente a servidor | Suscribe a los tres juegos y devuelve cuál se emite |
-| `StageUpdated` | Servidor a cliente | Juego, pausa, votación y estado de Luna. Cada segundo y al cambiar |
+| `StageUpdated` | Servidor a cliente | Juego, pausa, votación, estado de Luna y si se ve su cuarto. Cada segundo y al cambiar |
 | `RaceUpdated` | Servidor a cliente | `RaceSnapshot` completo, 10 veces por segundo, durante una carrera |
 | `ArcadeUpdated` | Servidor a cliente | `ArcadeSnapshot` completo, 10 veces por segundo, en zombis e isla |
 

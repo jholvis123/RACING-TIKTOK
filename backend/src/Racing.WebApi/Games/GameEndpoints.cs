@@ -80,6 +80,7 @@ public static partial class GameEndpoints
         game.MapPost("/resume", (string sessionId, GameRegistry games) => Order(games, sessionId, host => host.SetPaused(false)));
         game.MapPost("/finish", (string sessionId, GameRegistry games) => Order(games, sessionId, host => host.Finish()));
         game.MapPost("/restart", (string sessionId, GameRegistry games) => Order(games, sessionId, host => host.Restart()));
+        game.MapPost("/luna", (string sessionId, GameRegistry games) => Order(games, sessionId, host => host.ShowLunaRoom()));
         game.MapPost("/vote", (string sessionId, GameRegistry games) => Order(games, sessionId, host => host.OpenVote()));
         game.MapPost("/event", (string sessionId, TriggerRequest request, GameRegistry games) => Order(games, sessionId, host =>
         {

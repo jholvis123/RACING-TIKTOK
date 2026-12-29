@@ -12,6 +12,7 @@ import {
   LucidePlay,
   LucideRotateCcw,
   LucideTriangleAlert,
+  LucideHouse,
 } from '@lucide/angular';
 import { catchError, EMPTY, exhaustMap, timer } from 'rxjs';
 
@@ -36,6 +37,7 @@ const ORDER_DONE: Record<Order, string> = {
   finish: 'Partida terminada',
   restart: 'Partida reiniciada',
   vote: 'Votación abierta',
+  luna: 'Luna está en su cuarto',
 };
 
 const PLAYER_STATUS: Record<string, string> = {
@@ -58,6 +60,7 @@ const PLAYER_STATUS: Record<string, string> = {
     LucidePlay,
     LucideRotateCcw,
     LucideTriangleAlert,
+    LucideHouse,
     MatButton,
     MatFormField,
     MatLabel,
@@ -115,7 +118,7 @@ export class ControlPage {
   }
 
   protected select(game: GameKind): void {
-    if (game !== this.view().game) {
+    if (game !== this.view().game || this.view().stage.lunaRoom) {
       this.state.run(this.api.select(game), `Ahora se juega ${nameOf(game)}`);
     }
   }

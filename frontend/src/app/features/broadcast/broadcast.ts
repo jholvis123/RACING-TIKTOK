@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
   signal,
@@ -51,6 +52,8 @@ export class Broadcast {
     const stage = this.stage();
     return stage?.luna === 'CONNECTED' ? stage.lunaScreen : null;
   });
+  /** El juego espera y Luna ocupa toda la pantalla, en su cuarto. */
+  protected readonly inLunaRoom = computed(() => this.luna() !== null && !!this.stage()?.lunaRoom);
   private readonly problem = signal<string | null>(null);
   private readonly destroyRef = inject(DestroyRef);
   private readonly reload = inject(RELOAD_PAGE);
@@ -58,6 +61,15 @@ export class Broadcast {
 
   constructor() {
     afterNextRender(() => this.startScene());
+    // Dibujar un juego que no se ve le quitaría tarjeta gráfica al cuarto.
+    effect(() => {
+      const isHidden = this.inLunaRoom();
+      if (isHidden) {
+        this.renderer?.stop();
+      } else {
+        this.renderer?.start();
+      }
+    });
   }
 
   private startScene(): void {
@@ -78,7 +90,9 @@ export class Broadcast {
     );
     observer.observe(canvas);
     renderer.resize(canvas.clientWidth, canvas.clientHeight);
-    renderer.start();
+    if (!this.inLunaRoom()) {
+      renderer.start();
+    }
 
     this.source.arcade$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((round) => {
       if (round.game === this.game()) {

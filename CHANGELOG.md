@@ -1,5 +1,9 @@
 # Cambios
 
+## Luna deja el juego cuando se lo pides
+
+- De viva voz o desde el panel, la partida se queda esperando y la misma ventana muestra el cuarto de Luna. Al volver, sigue donde estaba.
+
 ## Más gente, más acción
 
 - **Zombis en mundo abierto.** El equipo recorre un pueblo con casas y calles, los zombis llegan por todos lados y cada persona dispara por su cuenta. Tocar dispara más rápido, una Rosa lanza una granada y las cajas dan mejores armas.

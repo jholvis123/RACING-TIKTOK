@@ -17,6 +17,7 @@ const SESSION: SessionState = {
     vote: null,
     luna: 'CONNECTED',
     lunaScreen: null,
+    lunaRoom: false,
   },
   status: 'RUNNING',
   participants: 3,

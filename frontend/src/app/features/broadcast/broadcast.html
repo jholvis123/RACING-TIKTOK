@@ -1,6 +1,8 @@
-<main class="stage" [class.with-luna]="luna()">
+<main class="stage" [class.with-luna]="luna()" [class.luna-room]="inLunaRoom()">
   <canvas #canvas class="scene" aria-label="Juego en vivo"></canvas>
-  @if (game() === 'RACING') {
+  @if (inLunaRoom()) {
+    <!-- Solo se ve su cuarto. -->
+  } @else if (game() === 'RACING') {
     @if (snapshot(); as current) {
       <app-race-hud [snapshot]="current" />
     }
@@ -8,9 +10,11 @@
     <app-arcade-hud [snapshot]="current" />
   }
   @if (luna(); as url) {
-    <app-luna-corner class="luna" [url]="url" />
+    <app-luna-corner class="luna" [url]="url" [inRoom]="inLunaRoom()" />
   }
-  @if (stage()?.paused) {
+  @if (inLunaRoom()) {
+    <!-- Ni pausa ni avisos del juego. -->
+  } @else if (stage()?.paused || stage()?.lunaRoom) {
     <p class="paused" role="status">
       <svg lucidePause class="pause" aria-hidden="true"></svg>Volvemos enseguida
     </p>

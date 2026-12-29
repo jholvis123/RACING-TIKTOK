@@ -80,7 +80,7 @@ public sealed partial class RaceEngineService(
     }
 
     private static bool Same(StageState a, StageState? b) =>
-        b is not null && a.Game == b.Game && a.Paused == b.Paused && a.Luna == b.Luna && (a.Vote is null) == (b.Vote is null);
+        b is not null && a.Game == b.Game && a.Paused == b.Paused && a.LunaRoom == b.LunaRoom && a.Luna == b.Luna && (a.Vote is null) == (b.Vote is null);
 
     private static Task SendAsync(IRacingClient client, RaceNotice notice) => notice switch
     {

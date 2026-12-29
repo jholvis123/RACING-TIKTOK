@@ -149,4 +149,4 @@ export interface SimulatorReport {
   readonly auto: boolean;
 }
 
-export type Order = 'start' | 'pause' | 'resume' | 'finish' | 'restart' | 'vote';
+export type Order = 'start' | 'pause' | 'resume' | 'finish' | 'restart' | 'vote' | 'luna';

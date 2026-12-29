@@ -94,6 +94,12 @@ export class GameRenderer {
     this.loop.start();
   }
 
+  /** Deja de dibujar y de sonar. `start` sigue donde estaba. */
+  stop(): void {
+    this.loop.stop();
+    this.audio.update([], [], 0);
+  }
+
   showRace(snapshot: RaceSnapshot): void {
     const circuit = findCircuit(snapshot.circuit);
     const view = this.activate(

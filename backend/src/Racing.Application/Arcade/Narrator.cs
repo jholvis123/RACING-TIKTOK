@@ -223,6 +223,10 @@ public enum LunaState
     Unreachable,
 }
 
+/// <summary>Lo que quien presenta le ha pedido a Luna de viva voz.</summary>
+/// <param name="Game">El juego que quiere ver; nulo, el cuarto de Luna.</param>
+public sealed record LunaWish(GameKind? Game);
+
 /// <summary>Conexión con Luna. Nunca bloquea ni detiene un juego: si Luna no está, se juega sin narración.</summary>
 public interface ILunaLink
 {
@@ -234,12 +238,18 @@ public interface ILunaLink
     void SetViewers(int count);
 
     /// <summary>Le dice que acompaña a un juego, para que no cuente historias mientras tanto.</summary>
+    /// <param name="game">Nulo si no se ve ninguno.</param>
     void Accompany(GameKind? game);
+
+    /// <summary>La última petición de cambiar de pantalla, una sola vez.</summary>
+    LunaWish? TakeWish();
 }
 
 public sealed class NoLuna : ILunaLink
 {
     public LunaState State => LunaState.Off;
+
+    public LunaWish? TakeWish() => null;
 
     public void Narrate(Narration narration)
     {

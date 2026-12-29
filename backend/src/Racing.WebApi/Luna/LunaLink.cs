@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Threading.Channels;
 using Racing.Application.Arcade;
@@ -17,12 +18,16 @@ public sealed partial class LunaLink(LunaOptions options, HttpClient http, ILogg
     private const int MaxEvents = 500;
     private const int MaxBatch = 100;
     private static readonly TimeSpan Pause = TimeSpan.FromMilliseconds(150);
-    private static readonly TimeSpan Heartbeat = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan Retry = TimeSpan.FromSeconds(5);
+
+    /// <summary>En la respuesta llega lo que piden de viva voz: más despacio, la orden parecería ignorada.</summary>
+    private static readonly TimeSpan Heartbeat = TimeSpan.FromSeconds(1);
 
     private readonly Channel<Narration> narrations = Bounded<Narration>(MaxNarrations);
     private readonly Channel<LiveEvent> events = Bounded<LiveEvent>(MaxEvents);
     private volatile string? game = nameof(GameKind.Racing);
     private int viewers = -1;
+    private LunaWish? wish;
     private volatile bool isReachable;
 
     public LunaState State =>
@@ -35,6 +40,8 @@ public sealed partial class LunaLink(LunaOptions options, HttpClient http, ILogg
     public void SetViewers(int count) => Interlocked.Exchange(ref viewers, count);
 
     public void Accompany(GameKind? current) => game = current?.ToString();
+
+    public LunaWish? TakeWish() => Interlocked.Exchange(ref wish, null);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -76,7 +83,7 @@ public sealed partial class LunaLink(LunaOptions options, HttpClient http, ILogg
                     LogLost(error.Message);
                 }
                 isReachable = false;
-                await Task.Delay(Heartbeat, stopping).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                await Task.Delay(Retry, stopping).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             }
         }
     }
@@ -103,7 +110,16 @@ public sealed partial class LunaLink(LunaOptions options, HttpClient http, ILogg
     /// <summary>Aviso periódico: si los juegos se cierran, Luna deja de recibirlo y vuelve a su programa.</summary>
     private async Task SendPresenceAsync(CancellationToken stopping)
     {
-        await PostAsync("/api/live/companion", new { game }, stopping);
+        var told = game;
+        using (var answer = await SendAsync("/api/live/companion", new { game = told }, stopping))
+        {
+            // Una versión anterior de Luna contesta sin contenido. Si el juego cambió entretanto, la petición es vieja.
+            if (answer.StatusCode == HttpStatusCode.OK && told == game
+                && await answer.Content.ReadFromJsonAsync<PresenceAnswer>(stopping) is { Wants: { } wants })
+            {
+                Interlocked.Exchange(ref wish, WishOf(wants));
+            }
+        }
         if (Interlocked.Exchange(ref viewers, -1) is >= 0 and var count)
         {
             using var response = await http.PutAsJsonAsync("/api/live/audience", new { viewers = count }, stopping);
@@ -111,14 +127,28 @@ public sealed partial class LunaLink(LunaOptions options, HttpClient http, ILogg
         await Task.Delay(Heartbeat, stopping);
     }
 
+    private sealed record PresenceAnswer(string? Wants);
+
+    public static LunaWish? WishOf(string wants) =>
+        wants == "room" ? new LunaWish(null)
+        : Enum.TryParse<GameKind>(wants, ignoreCase: true, out var asked) && Enum.IsDefined(asked) ? new LunaWish(asked)
+        : null;
+
     private async Task PostAsync<T>(string path, T body, CancellationToken stopping)
     {
-        using var response = await http.PostAsJsonAsync(path, body, ApiJson.Options, stopping);
+        using var response = await SendAsync(path, body, stopping);
+    }
+
+    private async Task<HttpResponseMessage> SendAsync<T>(string path, T body, CancellationToken stopping)
+    {
+        var response = await http.PostAsJsonAsync(path, body, ApiJson.Options, stopping);
         if (!response.IsSuccessStatusCode)
         {
+            response.Dispose();
             // Una petición rechazada no se repite: lo importante es lo siguiente.
             throw new HttpRequestException($"Luna respondió {(int)response.StatusCode} a {path}");
         }
+        return response;
     }
 
     private static Channel<T> Bounded<T>(int capacity) =>

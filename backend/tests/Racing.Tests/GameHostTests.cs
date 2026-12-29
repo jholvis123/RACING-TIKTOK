@@ -15,7 +15,15 @@ public class GameHostTests
         public void Narrate(Narration narration) => Said.Add(narration);
         public void Forward(LiveEvent liveEvent) => Heard.Add(liveEvent);
         public void SetViewers(int count) { }
-        public void Accompany(GameKind? game) { }
+        public GameKind? Playing { get; private set; }
+        public LunaWish? Wish { get; set; }
+        public void Accompany(GameKind? game) => Playing = game;
+        public LunaWish? TakeWish()
+        {
+            var taken = Wish;
+            Wish = null;
+            return taken;
+        }
     }
 
     private readonly FakeLuna luna = new();
@@ -26,7 +34,7 @@ public class GameHostTests
         var sessions = new SessionRegistry(["s1"], TestData.Rules, TestData.Straight, journal, TimeProvider.System);
         var defaults = Enum.GetValues<GameKind>().ToDictionary(
             g => g, _ => new GameSettings { CountdownSeconds = 0.5, RoundSeconds = 20, ResultsSeconds = 1, MinFighters = 4 });
-        return new GameHost(sessions.Find("s1")!, defaults, journal, luna, null, TimeProvider.System);
+        return new GameHost(sessions.Find("s1")!, defaults, journal, luna, "http://luna.test/escena", TimeProvider.System);
     }
 
     private static LiveEvent Event(LiveEventType type, string user, string? comment = null, Gift? gift = null) =>
@@ -83,6 +91,52 @@ public class GameHostTests
         Run(host, 1);
         Assert.True(host.Snapshot()!.ServerTimeMs > before);
     }
+
+    [Fact]
+    public void De_viva_voz_se_deja_el_juego_y_se_vuelve_donde_estaba()
+    {
+        var host = Create();
+        host.Select(GameKind.Arena);
+        host.Handle(Event(LiveEventType.Join, "ana"));
+        Run(host, 2);
+        luna.Wish = new LunaWish(null);
+        Run(host, 0.1);
+        Assert.True(host.Stage().LunaRoom);
+        Assert.Null(luna.Playing);
+
+        var before = host.Snapshot()!.ServerTimeMs;
+        var said = luna.Said.Count;
+        host.Handle(Event(LiveEventType.Comment, "ana", "saltar")); // En su cuarto, hasta las órdenes son charla.
+        Run(host, 3);
+        Assert.Equal(("saltar", before, said), (luna.Heard[^1].Comment, host.Snapshot()!.ServerTimeMs, luna.Said.Count));
+
+        luna.Wish = new LunaWish(GameKind.Arena);
+        Run(host, 1);
+        Assert.Equal((false, GameKind.Arena), (host.Stage().LunaRoom, luna.Playing));
+        Assert.True(host.Snapshot()!.ServerTimeMs > before);
+        Assert.Equal(1, host.Describe().Participants);
+    }
+
+    [Fact]
+    public void Se_puede_volver_a_otro_juego_o_desde_el_panel()
+    {
+        var host = Create();
+        host.ShowLunaRoom();
+        luna.Wish = new LunaWish(GameKind.Zombies);
+        Run(host, 0.1);
+        Assert.Equal((false, GameKind.Zombies), (host.Stage().LunaRoom, host.Game));
+        host.ShowLunaRoom();
+        host.Select(GameKind.Zombies);
+        Assert.False(host.Stage().LunaRoom);
+    }
+
+    [Theory]
+    [InlineData("room", true, null)]
+    [InlineData("zombies", true, GameKind.Zombies)]
+    [InlineData("7", false, null)]
+    [InlineData("otra cosa", false, null)]
+    public void Solo_se_entienden_las_pantallas_que_existen(string wants, bool isKnown, GameKind? game) =>
+        Assert.Equal((isKnown, game), (Racing.WebApi.Luna.LunaLink.WishOf(wants) is not null, Racing.WebApi.Luna.LunaLink.WishOf(wants)?.Game));
 
     [Fact]
     public void Luna_conversa_pero_no_recibe_las_ordenes_ni_los_regalos_que_ya_narra()
