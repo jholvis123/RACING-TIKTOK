@@ -3,7 +3,6 @@ import {
   BufferGeometry,
   CircleGeometry,
   Color,
-  ConeGeometry,
   CylinderGeometry,
   DoubleSide,
   Group,
@@ -22,14 +21,15 @@ import { seededRandom } from '../engine/math';
 import { NOISE_GLSL, patchShader } from '../rendering/shader-patch';
 import { box, mergeAll } from '../track/geometry';
 import { instantiate, Placement } from '../track/placement';
+import map from './town-map.json';
 
-/** Metros; coinciden con el mundo del servidor. */
-export const TOWN = {
-  streetHalfWidth: 12.5,
-  farEnd: -70,
-  segmentWidth: 5,
-  generator: { x: 11.5, z: 7 },
-} as const;
+/** El mismo mapa que usa el servidor: lo que se ve es lo que estorba. */
+type Spot = readonly number[];
+const RADIUS = map.radius;
+
+/** Calles entre manzanas, y la mitad de su ancho. */
+const STREETS = [-27.5, 0, 27.5];
+const STREET_HALF = 5;
 
 const wood = (color = '#7a5638') => new MeshStandardMaterial({ color, roughness: 0.95 });
 const metal = (color: string) =>
@@ -41,14 +41,7 @@ const at = (x: number, z: number, angle = 0, scale: Placement['scale'] = 1): Pla
   scale,
 });
 
-function solid(geometry: BufferGeometry, material: Material, name = ''): Mesh {
-  const mesh = new Mesh(geometry, material);
-  mesh.castShadow = mesh.receiveShadow = true;
-  mesh.name = name;
-  return mesh;
-}
-
-/** Barrio en ruinas que baja hasta la barrera, y la base que hay detrás. */
+/** Pueblo en ruinas de tres calles por tres, abierto por los cuatro costados. */
 export function buildTown(): Group {
   const town = new Group();
   town.name = 'town';
@@ -59,9 +52,7 @@ export function buildTown(): Group {
     ...buildTrees(random),
     ...buildCars(),
     ...buildLamps(),
-    ...buildDefences(),
-    ...buildTower(),
-    ...buildCamp(),
+    ...buildFence(),
     ...buildMoon(),
   );
   return town;
@@ -77,22 +68,31 @@ function buildGround(): Mesh {
     fragment: {
       '#include <common>': `#include <common>\nvarying vec2 vGround;\n${NOISE_GLSL}`,
       '#include <color_fragment>': /* glsl */ `
-        float side = abs(vGround.x);
         float rough = noise(vGround * 1.7) * 0.6 + noise(vGround * 6.0) * 0.4;
-        vec3 street = mix(vec3(0.075, 0.082, 0.1), vec3(0.15, 0.155, 0.17), rough);
+        // Distancia al eje de la calle más cercana, en cada sentido.
+        vec2 axis = abs(vGround - clamp(floor(vGround / 27.5 + 0.5), -1.0, 1.0) * 27.5);
+        float side = min(axis.x, axis.y);
+        vec3 street = mix(vec3(0.085, 0.092, 0.112), vec3(0.16, 0.165, 0.182), rough);
         float crack = smoothstep(0.035, 0.0, abs(noise(vGround * 0.55) - 0.5)) * 0.6;
         street *= 1.0 - crack;
-        float dash = step(side, 0.16) * step(0.45, fract(vGround.y / 5.0)) * step(vGround.y, -2.0);
+        float along = axis.x < axis.y ? vGround.y : vGround.x;
+        float crossing = step(max(axis.x, axis.y), 7.0);
+        float dash = step(side, 0.15) * step(0.45, fract(along / 4.6)) * (1.0 - crossing);
         street = mix(street, vec3(0.62, 0.58, 0.42), dash * (0.4 + 0.5 * rough));
+        // Paso de cebra a la entrada de cada cruce.
+        float across = axis.x < axis.y ? vGround.x : vGround.y;
+        float far = max(axis.x, axis.y);
+        float zebra = step(5.3, far) * step(far, 6.8) * step(0.5, fract(across / 1.3));
+        street = mix(street, vec3(0.5, 0.5, 0.48), zebra * (0.35 + 0.4 * rough));
         vec2 tile = fract(vGround / 1.4);
         float joint = step(0.05, tile.x) * step(0.05, tile.y);
-        vec3 walk = vec3(0.24, 0.25, 0.28) * (0.65 + 0.45 * rough) * mix(0.6, 1.0, joint);
-        vec3 grass = mix(vec3(0.05, 0.085, 0.05), vec3(0.11, 0.13, 0.06), noise(vGround * 0.4));
+        vec3 walk = vec3(0.25, 0.26, 0.29) * (0.65 + 0.45 * rough) * mix(0.6, 1.0, joint);
+        vec3 grass = mix(vec3(0.055, 0.1, 0.055), vec3(0.12, 0.15, 0.07), noise(vGround * 0.4));
         grass *= 0.7 + 0.6 * noise(vGround * 9.0);
-        vec3 floor = mix(vec3(0.2, 0.19, 0.18), vec3(0.3, 0.28, 0.25), rough);
-        vec3 ground = mix(street, floor, smoothstep(0.4, 1.2, vGround.y));
-        ground = mix(ground, walk, step(12.6, side));
-        ground = mix(ground, grass, smoothstep(16.2, 16.8, side));
+        vec3 ground = mix(street, walk, step(5.0, side));
+        ground = mix(ground, grass, smoothstep(7.0, 7.3, side));
+        // Fuera del pueblo, solo campo.
+        ground = mix(ground, grass * 0.8, smoothstep(57.0, 60.0, length(vGround)));
         diffuseColor.rgb = ground;`,
     },
     key: 'town-ground',
@@ -103,73 +103,67 @@ function buildGround(): Mesh {
 }
 
 function buildHouses(random: () => number): InstancedMesh[] {
-  const places = [-1, 1].flatMap((side) =>
-    [-66, -52, -38, -24, -10].map((z, i) =>
-      at(
-        side * (24 + random() * 3),
-        z + random() * 3,
-        side * (-Math.PI / 2) + (random() - 0.5) * 0.12,
-        new Vector3(1, 0.9 + random() * 0.45 + (i % 2) * 0.25, 1),
-      ),
-    ),
+  const places = map.houses.map(([x, z, angle]: Spot) =>
+    at(x, z, angle, new Vector3(1, 0.92 + random() * 0.2, 1)),
   );
-  const roof = new CylinderGeometry(0.02, 6.6, 3.4, 4, 1).rotateY(Math.PI / 4).scale(1, 1, 0.86);
-  const windows = (lit: boolean) =>
-    mergeAll(
-      [
-        [-2.7, 1.9],
-        [2.7, 1.9],
-        [-2.7, 4.7],
-        [0, 4.7],
-        [2.7, 4.7],
-      ]
-        .filter((_, i) => (i % 3 === 1) === lit)
-        .map(([x, y]) => box([1.3, 1.35, 0.12], [x, y, 4.02])),
-    );
+  // Bajas a propósito: la cámara mira por encima y nadie queda tapado.
+  const roof = new CylinderGeometry(0.02, 6.1, 2.3, 4, 1).rotateY(Math.PI / 4).scale(1, 1, 0.9);
+  const windows = (side: number) => box([1.5, 1.3, 0.12], [side * 2.6, 2.1, 3.77]);
+  const walls = instantiate(
+    new BoxGeometry(8.4, 3.9, 7.5).translate(0, 1.95, 0),
+    new MeshStandardMaterial({ roughness: 1 }),
+    places,
+  );
+  const roofs = instantiate(
+    roof.translate(0, 5.05, 0),
+    new MeshStandardMaterial({ roughness: 1, flatShading: true }),
+    places,
+  );
+  places.forEach((_, i) => {
+    walls.setColorAt(i, new Color(WALLS[i % WALLS.length]));
+    roofs.setColorAt(i, new Color(ROOFS[i % ROOFS.length]));
+  });
   return [
+    walls,
+    roofs,
+    instantiate(windows(-1), new MeshStandardMaterial({ color: '#0c1018' }), places),
     instantiate(
-      new BoxGeometry(9, 6.6, 8).translate(0, 3.3, 0),
-      new MeshStandardMaterial({ color: '#4a5468', roughness: 1 }),
-      places,
-    ),
-    instantiate(
-      roof.translate(0, 8.2, 0),
-      new MeshStandardMaterial({ color: '#39303c', roughness: 1, flatShading: true }),
-      places,
-    ),
-    instantiate(windows(false), new MeshStandardMaterial({ color: '#0c1018' }), places),
-    instantiate(
-      windows(true),
+      windows(1),
       new MeshBasicMaterial({ color: new Color('#ffb45a').multiplyScalar(1.5) }),
       places,
     ),
     instantiate(
-      mergeAll([box([1.5, 2.5, 0.14], [0, 1.25, 4.02]), box([2.6, 0.25, 1.3], [0, 0.12, 4.6])]),
+      mergeAll([box([1.4, 2.4, 0.14], [0, 1.2, 3.77]), box([2.4, 0.22, 1.1], [0, 0.11, 4.2])]),
       wood('#3a2a22'),
       places,
     ),
-    // Tablones clavados sobre alguna ventana.
+    // Tablones clavados sobre una ventana.
     instantiate(
       mergeAll([
-        box([1.9, 0.24, 0.1], [0, 0, 0]).rotateZ(0.3).translate(-2.7, 1.9, 4.12),
-        box([1.9, 0.24, 0.1], [0, 0, 0]).rotateZ(-0.22).translate(-2.7, 2.2, 4.14),
-        box([1.9, 0.24, 0.1], [0, 0, 0]).rotateZ(0.12).translate(2.7, 4.7, 4.12),
+        box([2, 0.24, 0.1], [0, 0, 0]).rotateZ(0.3).translate(-2.6, 1.95, 3.87),
+        box([2, 0.24, 0.1], [0, 0, 0]).rotateZ(-0.22).translate(-2.6, 2.3, 3.89),
       ]),
-      wood('#6a4a30'),
+      wood('#7a5636'),
       places,
     ),
+    instantiate(box([0.9, 1.7, 0.9], [2.2, 5.4, -1.2]), wood('#5a4038'), places),
   ];
 }
 
 function buildTrees(random: () => number): InstancedMesh[] {
-  const places = Array.from({ length: 26 }, (_, i) =>
-    at(
-      (i % 2 ? 1 : -1) * (18.5 + random() * 3 + (i % 5 === 0 ? 14 : 0)),
-      -72 + i * 3.1 + random() * 2,
-      random() * 6,
-      0.8 + random() * 0.6,
-    ),
-  );
+  const isFree = (x: number, z: number) =>
+    Math.min(...STREETS.map((s) => Math.min(Math.abs(x - s), Math.abs(z - s)))) > 7.6 &&
+    map.houses.every(([hx, hz]: Spot) => Math.hypot(hx - x, hz - z) > 6.6);
+  const places: Placement[] = [];
+  for (let i = 0; i < 900 && places.length < 90; i++) {
+    // Un tercio dentro, en los jardines; el resto, el bosque que rodea el pueblo.
+    const reach = places.length < 30 ? random() * RADIUS : RADIUS + 5 + random() * 34;
+    const angle = random() * Math.PI * 2;
+    const [x, z] = [Math.sin(angle) * reach, Math.cos(angle) * reach];
+    if (reach > RADIUS || isFree(x, z)) {
+      places.push(at(x, z, random() * 6, 0.75 + random() * 0.5));
+    }
+  }
   const branch = (angle: number, height: number, length: number) =>
     new CylinderGeometry(0.03, 0.09, length, 5)
       .translate(0, length / 2, 0)
@@ -178,7 +172,7 @@ function buildTrees(random: () => number): InstancedMesh[] {
       .translate(0, height, 0);
   const trees = instantiate(
     mergeAll([
-      new CylinderGeometry(0.1, 0.26, 4.4, 6).translate(0, 2.2, 0),
+      new CylinderGeometry(0.1, 0.26, 4, 6).translate(0, 2, 0),
       branch(0.4, 2.5, 2),
       branch(2.5, 3.1, 1.8),
       branch(4.4, 3.5, 1.6),
@@ -199,21 +193,13 @@ function buildTrees(random: () => number): InstancedMesh[] {
 }
 
 function buildCars(): InstancedMesh[] {
-  const places = [
-    at(-10.2, -13, 0.35),
-    at(9.8, -22, 2.8),
-    at(-9.4, -33, 1.9),
-    at(10.4, -44, 0.2),
-    at(-10.6, -55, 2.4),
-  ];
+  const places = map.cars.map(([x, z, angle]: Spot) => at(x, z, angle));
   const body = instantiate(
     mergeAll([box([2, 0.62, 4.3], [0, 0.72, 0]), box([1.7, 0.62, 2.1], [0, 1.3, -0.2])]),
     new MeshStandardMaterial({ color: '#8a4a3c', roughness: 0.8, metalness: 0.2 }),
     places,
   );
-  ['#7c3d34', '#3f5a6a', '#7a6a3c', '#4a4a52', '#5a3f5c'].forEach((color, i) =>
-    body.setColorAt(i, new Color(color)),
-  );
+  places.forEach((_, i) => body.setColorAt(i, new Color(PAINTS[i % PAINTS.length])));
   (body.material as MeshStandardMaterial).color.set('#ffffff');
   body.castShadow = true;
   const wheel = (x: number, z: number) =>
@@ -234,10 +220,12 @@ function buildCars(): InstancedMesh[] {
 }
 
 function buildLamps(): InstancedMesh[] {
-  const places = [-1, 1].flatMap((side) =>
-    [-60, -42, -24, -6].map((z, i) =>
-      at(side * 13.6, z + (side > 0 ? 9 : 0), side > 0 ? Math.PI : 0, i % 3 === 2 ? 0.97 : 1),
-    ),
+  // Una farola en dos esquinas opuestas de cada cruce.
+  const places = STREETS.flatMap((x) =>
+    STREETS.flatMap((z) => [
+      at(x - 5.7, z - 5.7, -Math.PI / 4),
+      at(x + 5.7, z + 5.7, (Math.PI * 3) / 4),
+    ]),
   );
   return [
     instantiate(
@@ -268,100 +256,31 @@ function buildLamps(): InstancedMesh[] {
   ];
 }
 
-/** Sacos y púas fijos delante de la barrera. La barrera en sí la dibuja `Barricades`. */
-function buildDefences(): InstancedMesh[] {
-  const bags: Placement[] = [];
-  for (let x = -12; x <= 12; x += 1.02) {
-    bags.push(at(x, 1.35 + Math.sin(x * 3) * 0.05, 0, 1));
-    if (Math.abs(x % 5) > 1) {
-      bags.push({ ...at(x + 0.5, 1.37), position: new Vector3(x + 0.5, 0.3, 1.37) });
-    }
-  }
-  const spikes = [-10, -5, 0, 5, 10].flatMap((x) => [at(x - 1.3, -2.5), at(x + 1.3, -2.7, 0.15)]);
-  const stake = (angle: number, x: number) =>
-    new ConeGeometry(0.09, 1.9, 6).rotateX(-angle).translate(x, 0.7, 0);
-  const sandbags = instantiate(
-    new IcosahedronGeometry(0.56, 1).scale(1, 0.36, 0.62).translate(0, 0.19, 0),
-    new MeshStandardMaterial({ color: '#9a8560', roughness: 1 }),
-    bags,
-  );
-  const stakes = instantiate(
-    mergeAll([
-      stake(0.85, -0.8),
-      stake(0.85, 0),
-      stake(0.85, 0.8),
-      new CylinderGeometry(0.08, 0.08, 2.2, 6).rotateZ(Math.PI / 2).translate(0, 0.45, 0.2),
-    ]),
-    wood('#8a623c'),
-    spikes,
-  );
-  sandbags.castShadow = stakes.castShadow = true;
-  return [sandbags, stakes];
-}
-
-function buildTower(): Mesh[] {
-  const leg = (x: number, z: number) => box([0.22, 6, 0.22], [x, 3, z]);
-  const tower = solid(
-    mergeAll([
-      leg(-1.3, -1.3),
-      leg(1.3, -1.3),
-      leg(-1.3, 1.3),
-      leg(1.3, 1.3),
-      box([3.4, 0.2, 3.4], [0, 6, 0]),
-      box([3.4, 0.9, 0.12], [0, 6.6, -1.65]),
-      box([3.4, 0.9, 0.12], [0, 6.6, 1.65]),
-      box([0.12, 0.9, 3.4], [-1.65, 6.6, 0]),
-      box([0.12, 0.9, 3.4], [1.65, 6.6, 0]),
-      box([0.16, 2.2, 0.16], [-1.5, 7.2, -1.5]),
-      box([0.16, 2.2, 0.16], [1.5, 7.2, -1.5]),
-      box([0.16, 2.2, 0.16], [-1.5, 7.2, 1.5]),
-      box([0.16, 2.2, 0.16], [1.5, 7.2, 1.5]),
-      box([3, 0.12, 0.12], [0, 2.6, 1.36]).rotateZ(0),
-      box([0.12, 0.12, 3], [1.36, 3.4, 0]),
-    ]),
-    wood('#6e4c30'),
-    'tower',
-  );
-  const roof = solid(
-    new ConeGeometry(3, 1.3, 4).rotateY(Math.PI / 4).translate(0, 8.9, 0),
-    wood('#4a3a34'),
-  );
-  const lamp = new Mesh(
-    new CylinderGeometry(0.35, 0.28, 0.5, 10).rotateX(Math.PI / 2).translate(0, 7.1, -1.8),
-    new MeshBasicMaterial({ color: new Color('#d8f0ff').multiplyScalar(2) }),
-  );
-  return [tower, roof, lamp].map((mesh) => {
-    mesh.position.set(-13.4, 0, 3.4);
-    return mesh;
-  });
-}
-
-function buildCamp(): Mesh[] {
-  const tent = solid(
-    new CylinderGeometry(0.05, 3.1, 2.8, 4, 1).rotateY(Math.PI / 4).translate(0, 1.4, 0),
-    new MeshStandardMaterial({ color: '#4f6048', roughness: 1, flatShading: true }),
-  );
-  tent.position.set(-10, 0, 10.5);
-  const crates = solid(
-    mergeAll([
-      box([1.2, 1.2, 1.2], [0, 0.6, 0]),
-      box([1.1, 1.1, 1.1], [1.25, 0.55, 0.2]),
-      box([0.9, 0.9, 0.9], [0.5, 1.65, 0.1]).rotateY(0.1),
-    ]),
-    wood('#84603a'),
-  );
-  crates.position.set(-13.5, 0, 8.4);
-  const barrels = solid(
-    mergeAll(
-      [
-        [13.6, 3],
-        [14.4, 3.9],
-        [-7.4, 13],
-      ].map(([x, z]) => new CylinderGeometry(0.42, 0.42, 1.15, 12).translate(x, 0.58, z)),
+/** Alambrada caída en el límite, con huecos: por ahí también entran. */
+function buildFence(): InstancedMesh[] {
+  const count = 52;
+  const places = Array.from({ length: count }, (_, i) => i)
+    .filter((i) => i % 13 > 2)
+    .map((i) => {
+      const angle = (i / count) * Math.PI * 2;
+      const reach = RADIUS + 2;
+      return at(Math.sin(angle) * reach, Math.cos(angle) * reach, angle);
+    });
+  const rail = (y: number) => box([6.8, 0.09, 0.07], [0, y, 0]);
+  return [
+    instantiate(
+      mergeAll([
+        rail(0.5),
+        rail(1.1),
+        rail(1.7),
+        box([0.2, 2.2, 0.2], [-3.3, 1.1, 0]),
+        box([0.2, 2.2, 0.2], [0, 1.1, 0]),
+        box([7, 0.08, 0.06], [0, 0, 0]).rotateZ(0.24).translate(0, 1.1, 0.05),
+      ]),
+      wood('#5a4634'),
+      places,
     ),
-    metal('#7a3a2a'),
-  );
-  return [tent, crates, barrels];
+  ];
 }
 
 function buildMoon(): Mesh[] {
@@ -386,3 +305,7 @@ function buildMoon(): Mesh[] {
   halo.position.copy(moon.position).setZ(-1105);
   return [halo, moon];
 }
+
+const WALLS = ['#5f6b84', '#7a6558', '#5d7469', '#74607a', '#807250'];
+const ROOFS = ['#6a3b3a', '#3d4660', '#5b4a35', '#4b3a55'];
+const PAINTS = ['#a8483a', '#3f7088', '#a08638', '#5a5a66', '#7a4a80'];

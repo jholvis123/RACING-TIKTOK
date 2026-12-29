@@ -37,7 +37,15 @@ describe('escenas por partidas', () => {
 
   it('dibuja la horda y despide al zombi que cae', () => {
     const view = new ZombieView(THEMES.horda);
-    const zombie = { id: 1, kind: 'BOSS', x: 0, z: -20, health: 50, attacking: false } as const;
+    const zombie = {
+      id: 1,
+      kind: 'BOSS',
+      x: 0,
+      z: -20,
+      health: 50,
+      attacking: false,
+      rising: false,
+    } as const;
     const base = { game: 'ZOMBIES', fighters } as const;
     play(view, { ...base, zombies: zombieWorld({ zombies: [zombie] }) }, 0.5);
     expect(view.actorCount).toBe(201);

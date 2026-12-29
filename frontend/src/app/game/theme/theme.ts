@@ -257,7 +257,7 @@ export const THEMES: Readonly<Record<ThemeName, Theme>> = {
     reflections: 0.35,
     fog: '#24404e',
     fogDensity: 0.011,
-    exposure: 1.3,
+    exposure: 1.6,
     bloomStrength: 0.3,
     bloomThreshold: 0.85,
     vignette: 0.42,

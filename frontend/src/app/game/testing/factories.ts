@@ -86,11 +86,6 @@ export function fighterState(overrides: Partial<FighterState> = {}): FighterStat
     hidden: false,
     airborne: false,
     speed: 0,
-    class: null,
-    level: null,
-    ammo: null,
-    target: null,
-    kills: 0,
     ...overrides,
   };
 }
@@ -107,6 +102,8 @@ export function arcadeSnapshot(overrides: Partial<ArcadeSnapshot> = {}): ArcadeS
     recentEvents: [],
     viewers: null,
     won: null,
+    crowdHelp: 0,
+    gifts: true,
     zombies: null,
     arena: null,
     ...overrides,
@@ -119,12 +116,14 @@ export function zombieWorld(overrides: Partial<ZombieWorldState> = {}): ZombieWo
     waves: 5,
     remaining: 3,
     breakSeconds: 0,
-    baseHealth: 100,
+    teamHealth: 100,
     foggy: false,
     zombies: [],
-    barricades: [-10, -5, 0, 5, 10].map((x) => ({ x, health: 100 })),
+    barricades: [{ id: 90, x: 3, z: -4, angle: 0, health: 100 }],
     supplies: [],
     turrets: [],
+    blasts: [],
+    rally: { id: 0, x: 0, z: 0 },
     ...overrides,
   };
 }
@@ -136,6 +135,7 @@ export function arenaWorld(overrides: Partial<ArenaWorldState> = {}): ArenaWorld
     nextZone: { x: 0, z: 0, radius: 30 },
     hazards: [],
     crates: [],
+    knockouts: [],
     ...overrides,
   };
 }

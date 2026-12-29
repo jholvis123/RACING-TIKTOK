@@ -28,7 +28,7 @@ const MATCH: readonly Field[] = [
   { key: 'roundSeconds', name: 'Duración máxima', hint: 'segundos' },
   { key: 'countdownSeconds', name: 'Cuenta atrás', hint: 'segundos' },
   { key: 'resultsSeconds', name: 'Resultados', hint: 'segundos en pantalla' },
-  { key: 'maxPlayers', name: 'Máximo de participantes', hint: 'hasta 200' },
+  { key: 'maxPlayers', name: 'Máximo de participantes', hint: 'hasta 500; en la carrera, 200' },
   { key: 'minFighters', name: 'Completar hasta', hint: 'con automáticos', only: ARCADE },
   { key: 'inactiveSeconds', name: 'Sale por inactividad', hint: 'segundos sin participar' },
   { key: 'waves', name: 'Oleadas', hint: 'por partida', only: ['ZOMBIES'] },

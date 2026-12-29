@@ -10,10 +10,11 @@ import { ArcadeAlert, ArcadeAlerts } from './arcade-alerts';
 import { ArcadeHeader } from './arcade-header';
 import { CommandGuide } from './command-guide';
 import { FighterRanking } from './fighter-ranking';
+import { KnockoutFeed } from './knockout-feed';
 
 const REWARDS: Record<'ZOMBIES' | 'ARENA', GiftRewards> = {
-  ZOMBIES: { BIG: 'Llegan refuerzos', LEGENDARY: 'Ayuda para toda la base' },
-  ARENA: { BIG: 'Escudo reforzado', LEGENDARY: 'Suministros para todos' },
+  ZOMBIES: { NORMAL: 'Granada', BIG: 'Torreta y armas', LEGENDARY: 'Bombardeo y armas' },
+  ARENA: { NORMAL: 'Golpe directo', BIG: 'Onda expansiva', LEGENDARY: 'Onda y suministros' },
 };
 
 /** Información superpuesta a zombis e isla. Solo muestra lo que contiene el estado. */
@@ -25,6 +26,7 @@ const REWARDS: Record<'ZOMBIES' | 'ARENA', GiftRewards> = {
     Countdown,
     FighterRanking,
     GiftBanner,
+    KnockoutFeed,
     LucideShieldCheck,
     LucideSkull,
     Podium,
@@ -43,10 +45,15 @@ export class ArcadeHud {
     this.snapshot().game === 'ZOMBIES' ? 'Mejores defensores' : 'Últimos en pie',
   );
 
+  private readonly round = computed(() => this.snapshot().roundId);
   private readonly alerts = new ArcadeAlerts();
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
+    effect(() => {
+      this.round(); // Un aviso de la partida anterior no vale en la nueva.
+      this.alert.set(null);
+    });
     effect(() => {
       const news = this.alerts.observe(this.snapshot());
       if (news) {

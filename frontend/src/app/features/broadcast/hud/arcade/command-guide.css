@@ -3,13 +3,24 @@
   gap: 1cqw;
 }
 
-.title {
+/* La llamada principal: entrar cuesta una palabra. */
+.join {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.2cqw;
   margin: 0;
-  padding: 0.9cqw 2cqw;
+  padding: 1.1cqw 1.6cqw;
   border-radius: 1.6cqw;
-  background: linear-gradient(90deg, #0a5f8f, #1a2f7a);
-  font-size: 2.8cqw;
-  font-weight: 800;
+  background: linear-gradient(90deg, #ff2f6d, #b5179e);
+  font-size: 3.6cqw;
+  font-weight: 900;
+  white-space: nowrap;
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+.join .icon {
+  color: inherit;
 }
 
 .commands {
@@ -52,6 +63,55 @@
   color: var(--hud-muted);
   font-size: 2.4cqw;
   white-space: nowrap;
+}
+
+.free {
+  background: linear-gradient(90deg, rgb(0 122 160 / 92%), var(--hud-panel));
+}
+
+.tap {
+  color: #ffffff;
+  animation: tap 700ms ease-in-out infinite alternate;
+}
+
+.rose {
+  color: #ff6b8a;
+}
+
+.crowd {
+  display: grid;
+  gap: 0.7cqw;
+  padding: 1cqw 1.6cqw;
+  border-radius: 1.6cqw;
+  background: var(--hud-panel);
+  font-size: 2.5cqw;
+  font-weight: 700;
+}
+
+.meter {
+  height: 1.5cqw;
+  overflow: hidden;
+  border-radius: 1cqw;
+  background: rgb(255 255 255 / 18%);
+}
+
+.meter i {
+  display: block;
+  height: 100%;
+  background: #ffc02e;
+  transition: width 200ms ease-out;
+}
+
+@keyframes pulse {
+  50% {
+    transform: scale(1.04);
+  }
+}
+
+@keyframes tap {
+  to {
+    transform: scale(0.8);
+  }
 }
 
 @keyframes enter {

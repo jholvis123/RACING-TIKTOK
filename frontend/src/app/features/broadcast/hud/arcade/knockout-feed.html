@@ -1,0 +1,9 @@
+<ul class="feed" aria-label="Eliminados">
+  @for (knockout of knockouts(); track knockout.id) {
+    <li class="row">
+      <span class="name">{{ knockout.by ?? 'La isla' }}</span>
+      <svg lucideSwords class="icon" aria-label="eliminó a"></svg>
+      <span class="name victim">{{ knockout.victim }}</span>
+    </li>
+  }
+</ul>

@@ -1,4 +1,5 @@
 import { damp } from '../engine/math';
+import { CombatMotion } from './combat-motion';
 import { ArcadeInterpolator, Spot } from './arcade-interpolator';
 import { CharacterPose, createPose } from './crowd';
 
@@ -11,6 +12,7 @@ export class ActorMotion {
   readonly offset: number;
   speed = 0;
   lastHealth = 100;
+  readonly combat = new CombatMotion();
   private readonly spot: Spot = { x: 0, z: 0, heading: 0 };
   private placed = false;
 

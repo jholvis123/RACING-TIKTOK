@@ -17,7 +17,7 @@ const OUTCOMES = {
   IGNORED: 'sin efecto en el juego',
 } as const;
 
-const CROWDS = [1, 10, 25, 50, 100, 200];
+const CROWDS = [1, 10, 25, 50, 100, 200, 500];
 
 /** Público ficticio por la misma entrada que usa TikTok. El servidor solo lo admite si está activado. */
 @Component({

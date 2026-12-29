@@ -9,11 +9,14 @@ import {
   Vector3,
 } from 'three';
 
-import { ArcadeSnapshot, FighterState } from '../../core/arcade-snapshot';
+import { ArcadeSnapshot, Blow, FighterState } from '../../core/arcade-snapshot';
 import { ActorMotion } from '../arcade/actor-motion';
 import { LabelledActor } from '../arcade/actor-labels';
 import { ArcadeStage } from '../arcade/arcade-stage';
-import { Outfit } from '../arcade/crowd';
+import { isHeavy } from '../arcade/combat-motion';
+import { CharacterPose, Outfit } from '../arcade/crowd';
+import { DamageNumbers } from '../arcade/damage-numbers';
+import { HeroPicker } from '../arcade/hero-picker';
 import { damp } from '../engine/math';
 import { Theme } from '../theme/theme';
 import { box, mergeAll } from '../track/geometry';
@@ -24,11 +27,13 @@ import { Zone } from './zone';
 const FALL_SECONDS = 1.1;
 const JUMP_SECONDS = 0.7;
 const MAX_CRATES = 12;
-/** Segundos con el mismo protagonista. */
-const HOLD_SECONDS = 6.5;
+/** Metros a la redonda en los que un golpe sacude la cámara. */
+const SHAKE_RANGE = 6;
 
-const ISLANDER: Outfit = { accessories: [{ part: 'club', on: 'hand', color: new Color('#fff') }] };
+const GLOVES = ['#ff4438', '#3a8aff', '#ffc02e', '#4ee06a'].map((c) => new Color(c));
+const ISLANDERS: Outfit[] = GLOVES.map((gloves) => ({ gloves, accessories: [] }));
 const CHAMPION: Outfit = {
+  gloves: new Color('#ffd23a'),
   accessories: [{ part: 'crown', on: 'head', color: new Color('#fff') }],
 };
 
@@ -41,16 +46,15 @@ export class ArenaView extends ArcadeStage {
   private readonly dummy = new Object3D();
   private readonly dying: { actor: ActorMotion; left: number }[] = [];
   private readonly jumps = new Map<string, number>();
-  private readonly target = new Vector3();
-  private readonly eye = new Vector3(0, 40, 60);
+  private readonly swings = new Map<string, number>();
+  private readonly hearts = new Map<string, number>();
+  private readonly damage = new DamageNumbers();
+  private readonly hero = new HeroPicker(6.5);
   private readonly drops = new Map<number, number>();
-  private angle = 0.4;
   private distance = 40;
-  private focusId: string | null = null;
-  private focusLeft = 0;
 
   constructor(theme: Theme) {
-    super(theme, { capacity: 230, fov: 48, shadowRange: 30 });
+    super(theme, { capacity: 540, fov: 48, shadowRange: 30 });
     this.crates = new InstancedMesh(
       mergeAll([
         box([1.3, 1.05, 1.3], [0, 0.53, 0]),
@@ -79,6 +83,12 @@ export class ArenaView extends ArcadeStage {
       this.crates,
       this.beams,
     );
+    this.overlay.add(this.damage.mesh);
+  }
+
+  override dispose(): void {
+    this.damage.dispose();
+    super.dispose();
   }
 
   protected draw(state: ArcadeSnapshot, dt: number): void {
@@ -100,88 +110,88 @@ export class ArenaView extends ArcadeStage {
       }
     }
     this.bidFarewell(present, dt);
+    this.damage.update(dt);
   }
 
   protected moveCamera(state: ArcadeSnapshot | null, dt: number): void {
     const isRunning = state?.status === 'RUNNING';
     const zone = state?.arena?.zone ?? { x: 0, z: 0, radius: 44 };
-    this.chooseFocus(state, dt);
-    const hero = this.focusId === null ? undefined : this.actors.find(this.focusId);
-    const { x, z } = hero?.pose.position ?? zone;
-    this.target.x = damp(this.target.x, x, 2.4, dt);
-    this.target.z = damp(this.target.z, z, 2.4, dt);
-    // Plano general al esperar y de cerca cuando quedan pocos.
-    const wanted = isRunning ? Math.max(13, Math.min(23, 11 + zone.radius * 0.36)) : 27;
+    const fighters = state?.fighters.filter((f) => f.status !== 'OUT') ?? [];
+    const near = (a: FighterState, reach: number) =>
+      fighters.filter((b) => b !== a && Math.hypot(a.x - b.x, a.z - b.z) < reach);
+    // Donde hay pelea: nadie quiere mirar a quien pasea solo.
+    const id = this.hero.choose(fighters, this.arrivals, dt, (f) =>
+      Math.min(4, near(f, 5).length * 1.5),
+    );
+    const hero = fighters.find((f) => f.id === id);
+    // Encuadra también a sus rivales.
+    const group = hero ? [hero, hero, ...near(hero, 4.5)] : [];
+    const mean = (axis: 'x' | 'z') => group.reduce((sum, f) => sum + f[axis], 0) / group.length;
+    const { x, z } = hero ? { x: mean('x'), z: mean('z') } : zone;
+    this.focus.x = damp(this.focus.x, x, 2.4, dt);
+    this.focus.z = damp(this.focus.z, z, 2.4, dt);
+    // Plano general al esperar y de cerca en la pelea: los golpes tienen que verse.
+    const wanted = isRunning ? Math.max(15, Math.min(20, 13 + zone.radius * 0.2)) : 27;
     this.distance = damp(this.distance, wanted, 1.2, dt);
-    this.angle += dt * (isRunning ? 0.05 : 0.12);
-    this.eye.set(
-      this.target.x + Math.sin(this.angle) * this.distance,
-      this.distance * 0.72,
-      this.target.z + Math.cos(this.angle) * this.distance,
+    // Siempre desde el sur: IZQUIERDA y DERECHA son las de la pantalla.
+    this.camera.position.set(
+      this.focus.x,
+      this.distance * 0.7,
+      this.focus.z + this.distance * 0.82,
     );
-    this.camera.position.copy(this.eye);
     // Por debajo del protagonista: así queda en la parte alta, libre del chat.
-    this.camera.lookAt(
-      this.target.x + Math.sin(this.angle) * 2.5,
-      0,
-      this.target.z + Math.cos(this.angle) * 2.5,
-    );
-    this.aimSun(this.target.x, this.target.z);
+    this.camera.lookAt(this.focus.x, 0, this.focus.z + 0.8);
+    this.aimSun(this.focus.x, this.focus.z);
   }
 
   protected labelled(state: ArcadeSnapshot): LabelledActor[] {
-    const { x, z } = this.target;
+    const { x, z } = this.focus;
+    const bonus = (f: FighterState) =>
+      Number(this.arrivals.isFresh(f.id)) * 40 +
+      Number(f.id === this.hero.id) * 30 +
+      Number(f.power) * 20 +
+      Number(f.active ?? false) * 12 -
+      Number(f.bot) * 8;
     return state.fighters
       .filter((f) => f.status !== 'OUT')
       .map((f) => ({ f, distance: Math.hypot(f.x - x, f.z - z) }))
-      .sort((a, b) => a.distance - b.distance + (Number(b.f.power) - Number(a.f.power)) * 20)
+      .filter(({ distance }) => distance < 20)
+      .sort((a, b) => a.distance - bonus(a.f) - (b.distance - bonus(b.f)))
       .map(({ f }) => this.labelFor(f, 2.3))
       .filter((label) => label !== null);
   }
 
-  private chooseFocus(state: ArcadeSnapshot | null, dt: number): void {
-    this.focusLeft -= dt;
-    const alive = state?.fighters.filter((f) => f.status === 'ALIVE') ?? [];
-    const isPresent = alive.some((f) => f.id === this.focusId);
-    if (isPresent && this.focusLeft > 0) {
-      return;
-    }
-    this.focusLeft = HOLD_SECONDS;
-    // Primero quien acaba de recibir un regalo; después, quien está en acción. Nunca dos veces igual.
-    const interest = (f: FighterState) =>
-      Number(f.power) * 6 +
-      Number(!f.bot) * 3 +
-      Number(f.action === 'ATTACK') * 2 +
-      Number(f.health < 45) * 1.5 +
-      Math.random() * 2 -
-      Number(f.id === this.focusId && alive.length > 1) * 8;
-    this.focusId = alive.length
-      ? alive.reduce((a, b) => (interest(b) > interest(a) ? b : a)).id
-      : null;
-  }
-
   private drawIslander(fighter: FighterState, isChampion: boolean, dt: number): void {
     const actor = this.actors.get(fighter.id);
-    if (!actor.follow(this.motion, dt)) {
+    // Durante el contacto se queda clavado: al soltarse, el retroceso se siente más.
+    if (!actor.combat.isStopped && !actor.follow(this.motion, dt)) {
       return;
     }
-    const { pose } = actor;
+    const { pose, combat } = actor;
     const { action } = fighter;
     pose.look = fighter.look;
     pose.shirt.set(fighter.color);
-    pose.outfit = isChampion ? CHAMPION : ISLANDER;
+    pose.outfit = isChampion ? CHAMPION : ISLANDERS[fighter.look % ISLANDERS.length];
     pose.position.y = this.jumpHeight(fighter, dt);
     pose.crouch = damp(pose.crouch, fighter.hidden || action === 'DEFEND' ? 1 : 0, 9, dt);
-    pose.strike = action === 'ATTACK' ? (this.time * 2.4 + actor.offset) % 1 : 0;
     const isUp = isChampion || fighter.airborne;
-    pose.aim = damp(pose.aim, isUp ? 1.7 : action === 'ATTACK' ? 0.5 : 0, 8, dt);
+    pose.aim = damp(pose.aim, isUp ? 1.7 : action === 'DEFEND' ? 1.25 : 0.42, 8, dt);
     if (isChampion) {
       pose.position.y = Math.abs(Math.sin(this.time * 5)) * 0.55;
-      pose.heading = this.angle;
+      pose.heading = 0;
     }
-    if (actor.react(fighter.health, dt)) {
-      this.puff(pose.position, HIT, 5, 2.4);
+    const swings = fighter.swing ?? 0;
+    if (swings > (this.swings.get(fighter.id) ?? swings)) {
+      this.sound('swing', pose.position);
     }
+    this.swings.set(fighter.id, swings);
+    const blow = combat.observe(fighter);
+    if (blow) {
+      this.impact(fighter, pose, blow);
+    }
+    combat.pose(pose, fighter.floored ?? false, dt);
+    actor.react(fighter.health, dt);
+    this.hearts.set(fighter.id, fighter.health);
     if (fighter.power && Math.random() < dt * 14) {
       this.puff(pose.position, GIFT, 1, 0.5, true);
     }
@@ -197,6 +207,58 @@ export class ArenaView extends ArcadeStage {
     }
     const { x, y, z } = pose.position;
     this.bars.add(x, y + 2.12, z, 1, fighter.health / 100, Math.min(1, fighter.shield / 60));
+  }
+
+  /** Contacto: los dos se detienen un instante, saltan chispas y, si es fuerte, tiembla la cámara. */
+  private impact(fighter: FighterState, { position, heading }: CharacterPose, blow: Blow): void {
+    const rival = fighter.hurtBy ? this.actors.find(fighter.hurtBy) : undefined;
+    rival?.combat.connect(blow);
+    const from = rival?.pose.position;
+    // A la altura de la cara, en el lado por el que llega.
+    const angle = from ? Math.atan2(from.x - position.x, from.z - position.z) : heading;
+    const x = position.x + Math.sin(angle) * 0.4;
+    const z = position.z + Math.cos(angle) * 0.4;
+    const heavy = isHeavy(blow);
+    const y = position.y + (heavy ? 1.05 : 1.35);
+    this.particles.emit({
+      x,
+      y,
+      z,
+      color: SPARK,
+      count: heavy ? 16 : 7,
+      speed: heavy ? 6 : 3.6,
+      rise: 2,
+      size: heavy ? 0.34 : 0.24,
+      life: 0.32,
+      glow: true,
+      spread: 0.06,
+    });
+    // Destello breve en el punto exacto.
+    this.particles.emit({
+      x,
+      y,
+      z,
+      color: FLASH,
+      count: 1,
+      speed: 0,
+      rise: 0,
+      gravity: 0,
+      size: heavy ? 2 : 1.2,
+      life: 0.09,
+      glow: true,
+      spread: 0,
+    });
+    const lost = Math.round((this.hearts.get(fighter.id) ?? 100) - fighter.health);
+    if (lost > 0) {
+      this.damage.show(position.x, position.y + 2.5, position.z, lost, heavy);
+    }
+    this.sound(heavy ? 'smash' : 'jab', position);
+    if (heavy) {
+      this.waves.open(position.x, position.z, 1.9, SPARK);
+      this.puff(position, DUST, 6, 2.6);
+      const distance = Math.hypot(position.x - this.focus.x, position.z - this.focus.z);
+      this.shake = Math.max(this.shake, 0.13 * Math.max(0, 1 - distance / SHAKE_RANGE));
+    }
   }
 
   private speedOf(actor: ActorMotion): number {
@@ -262,6 +324,9 @@ export class ArenaView extends ArcadeStage {
   private bidFarewell(present: ReadonlySet<string>, dt: number): void {
     for (const actor of this.actors.prune(present)) {
       this.jumps.delete(actor.key);
+      this.swings.delete(actor.key);
+      this.hearts.delete(actor.key);
+      this.sound('knockout', actor.pose.position);
       this.dying.push({ actor, left: FALL_SECONDS });
       this.puff(actor.pose.position, GONE, 14, 2.6);
     }
@@ -280,7 +345,8 @@ export class ArenaView extends ArcadeStage {
   }
 }
 
-const HIT = new Color('#ffe08a');
+const SPARK = new Color('#ffd070').multiplyScalar(1.5);
+const FLASH = new Color('#fff4d8');
 const DUST = new Color('#cdb58a');
 const GONE = new Color('#e8f4ff');
 const HEALING = new Color('#4aff8a');

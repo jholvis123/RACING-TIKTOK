@@ -4,9 +4,9 @@
   @if (state.won !== null) {
     <p class="outcome" [class.lost]="!state.won">
       @if (state.won) {
-        <svg lucideShieldCheck aria-hidden="true"></svg>¡La base resiste!
+        <svg lucideShieldCheck aria-hidden="true"></svg>¡El pueblo es nuestro!
       } @else {
-        <svg lucideSkull aria-hidden="true"></svg>La base ha caído
+        <svg lucideSkull aria-hidden="true"></svg>La horda gana… por ahora
       }
     </p>
   }
@@ -19,8 +19,13 @@
     />
   }
 } @else {
-  <app-fighter-ranking class="ranking" [game]="state.game" [fighters]="state.fighters" />
-  <app-command-guide class="guide" [game]="state.game" />
+  <div class="ranking">
+    <app-fighter-ranking [game]="state.game" [fighters]="state.fighters" />
+    @if (state.arena; as world) {
+      <app-knockout-feed [knockouts]="world.knockouts" />
+    }
+  </div>
+  <app-command-guide class="guide" [snapshot]="state" />
 }
 @if (state.status === 'COUNTDOWN') {
   <app-countdown class="countdown" [remainingSeconds]="state.remainingSeconds" />

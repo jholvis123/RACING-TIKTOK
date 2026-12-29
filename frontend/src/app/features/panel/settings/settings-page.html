@@ -1,5 +1,5 @@
 <mat-button-toggle-group
-  class="mb-4"
+  class="mb-4 max-w-full flex-wrap"
   aria-label="Juego"
   hideSingleSelectionIndicator
   [value]="game()"
@@ -43,7 +43,7 @@
       <section class="card">
         <h2 class="heading">Regalos</h2>
         <mat-slide-toggle
-          class="mb-4"
+          class="mb-4 max-w-full flex-wrap"
           [checked]="settings.giftsEnabled"
           (change)="set({ giftsEnabled: $event.checked })"
           >Los regalos dan ventajas</mat-slide-toggle

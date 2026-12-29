@@ -6,6 +6,9 @@ export type RoundStatus = 'WAITING' | 'COUNTDOWN' | 'RUNNING' | 'FINISHED';
 export type FighterStatus = 'ALIVE' | 'DOWN' | 'OUT';
 export type SurvivorClass = 'SOLDIER' | 'MEDIC' | 'ENGINEER' | 'SCOUT' | 'SNIPER';
 export type ZombieKind = 'NORMAL' | 'FAST' | 'TANK' | 'SPITTER' | 'BOSS';
+export type Weapon = 'PISTOL' | 'SMG' | 'SHOTGUN' | 'RIFLE' | 'CANNON';
+/** Los dos últimos tumban. */
+export type Blow = 'JAB' | 'CROSS' | 'SMASH' | 'KICK';
 export type HazardKind = 'LIGHTNING' | 'TRAP' | 'QUAKE' | 'FLOOD' | 'BEAST' | 'POISON';
 export type GameCommand =
   | 'JOIN'
@@ -49,12 +52,26 @@ export interface FighterState {
   readonly hidden: boolean;
   readonly airborne: boolean;
   readonly speed: number;
-  readonly class: SurvivorClass | null;
-  readonly level: number | null;
-  readonly ammo: number | null;
+  // Lo siguiente no viaja si vale lo de siempre: vacío, cero o falso.
+  readonly class?: SurvivorClass;
+  readonly level?: number;
+  readonly ammo?: number;
   /** Zombi al que dispara. */
-  readonly target: number | null;
-  readonly kills: number;
+  readonly target?: number;
+  readonly kills?: number;
+  /** Acaba de entrar, escribir, tocar o regalar. */
+  readonly active?: boolean;
+  readonly weapon?: Weapon;
+  /** De 0 a 100: sube con los toques. */
+  readonly fury?: number;
+  /** Golpes lanzados y recibidos: cuando el número cambia, hay uno nuevo. */
+  readonly swing?: number;
+  readonly blow?: Blow;
+  readonly hurt?: number;
+  readonly hurtBlow?: Blow;
+  readonly hurtBy?: string;
+  /** Tumbado por un golpe; se levantará. */
+  readonly floored?: boolean;
 }
 
 export interface ZombieState {
@@ -64,6 +81,8 @@ export interface ZombieState {
   readonly z: number;
   readonly health: number;
   readonly attacking: boolean;
+  /** Está saliendo de la tierra. */
+  readonly rising: boolean;
 }
 
 export interface GroundPoint {
@@ -72,18 +91,31 @@ export interface GroundPoint {
   readonly z: number;
 }
 
+export interface BarricadeState extends GroundPoint {
+  readonly angle: number;
+  readonly health: number;
+}
+
+export interface BlastState extends GroundPoint {
+  readonly radius: number;
+}
+
 export interface ZombieWorldState {
   readonly wave: number;
   readonly waves: number;
   readonly remaining: number;
   /** Segundos de descanso antes de la siguiente oleada. */
   readonly breakSeconds: number;
-  readonly baseHealth: number;
+  /** Porcentaje del equipo en pie. */
+  readonly teamHealth: number;
   readonly foggy: boolean;
   readonly zombies: readonly ZombieState[];
-  readonly barricades: readonly { readonly x: number; readonly health: number }[];
+  readonly barricades: readonly BarricadeState[];
   readonly supplies: readonly GroundPoint[];
   readonly turrets: readonly GroundPoint[];
+  readonly blasts: readonly BlastState[];
+  /** Punto alrededor del que se mueve el grupo. */
+  readonly rally: GroundPoint;
 }
 
 export interface ZoneState {
@@ -105,6 +137,13 @@ export interface ArenaWorldState {
   readonly nextZone: ZoneState;
   readonly hazards: readonly HazardState[];
   readonly crates: readonly GroundPoint[];
+  readonly knockouts: readonly KnockoutState[];
+}
+
+export interface KnockoutState {
+  readonly id: number;
+  readonly by: string | null;
+  readonly victim: string;
 }
 
 export interface ArcadeSnapshot {
@@ -120,6 +159,10 @@ export interface ArcadeSnapshot {
   readonly viewers: number | null;
   /** Al terminar, si ganó el equipo; solo en juegos cooperativos. */
   readonly won: boolean | null;
+  /** De 0 a 1: toques de quienes están fuera para la próxima ayuda. */
+  readonly crowdHelp: number;
+  /** Los regalos tienen efecto en la partida. */
+  readonly gifts: boolean;
   readonly zombies: ZombieWorldState | null;
   readonly arena: ArenaWorldState | null;
 }

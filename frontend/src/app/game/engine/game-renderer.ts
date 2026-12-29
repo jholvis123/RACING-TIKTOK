@@ -181,7 +181,7 @@ export class GameRenderer {
     }
     const { view, postProcessing } = this.active;
     view.update(now, dt);
-    this.audio.update(view.soundSources, dt);
+    this.audio.update(view.soundSources, view.cues, dt);
     this.renderer.info.reset();
     if (postProcessing) {
       postProcessing.render(dt, view.speedEffect);

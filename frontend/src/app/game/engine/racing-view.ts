@@ -45,6 +45,8 @@ export class RacingView implements GameView {
     return this.world.boostLevel;
   }
 
+  readonly cues = [];
+
   get soundSources(): readonly SoundSource[] {
     return this.world.soundSources;
   }

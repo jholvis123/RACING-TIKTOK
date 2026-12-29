@@ -1,4 +1,5 @@
 import { Gearbox, SoundSource } from './car-sound';
+import { CuePlayer, SoundCue } from './cue-player';
 
 const SOUNDS = { engine: 'sounds/engine.ogg', skid: 'sounds/skid.ogg' } as const;
 /** Coches que suenan a la vez. Más serían un ruido confuso. */
@@ -191,6 +192,7 @@ class CarVoice {
 export class RaceAudio {
   private context: AudioContext | null = null;
   private mix: SoundMix | null = null;
+  private cues: CuePlayer | null = null;
   private failed = false;
   private readonly gestures = new AbortController();
 
@@ -214,9 +216,10 @@ export class RaceAudio {
     return this.context?.state === 'running' ? 'activo' : 'bloqueado';
   }
 
-  update(sources: readonly SoundSource[], dt: number): void {
+  update(sources: readonly SoundSource[], cues: readonly SoundCue[], dt: number): void {
     if (this.context?.state === 'running') {
       this.mix?.update(sources, dt);
+      cues.forEach((cue) => this.cues?.play(cue));
     }
   }
 
@@ -235,6 +238,7 @@ export class RaceAudio {
       this.resumeOnGesture(context);
       const samples = await loadSamples(context, this.gestures.signal);
       this.mix = new SoundMix(context, samples, this.volume);
+      this.cues = new CuePlayer(context, this.volume);
     } catch (error) {
       if (!this.gestures.signal.aborted) {
         this.failed = true;

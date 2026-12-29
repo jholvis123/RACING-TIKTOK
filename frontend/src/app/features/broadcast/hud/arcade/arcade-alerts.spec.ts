@@ -15,7 +15,15 @@ describe('ArcadeAlerts', () => {
   it('anuncia el jefe, la oleada superada y la siguiente', () => {
     const alerts = new ArcadeAlerts();
     alerts.observe(horde({}));
-    const boss = { id: 1, kind: 'BOSS', x: 0, z: 0, health: 100, attacking: false } as const;
+    const boss = {
+      id: 1,
+      kind: 'BOSS',
+      x: 0,
+      z: 0,
+      health: 100,
+      attacking: false,
+      rising: false,
+    } as const;
     expect(alerts.observe(horde({ zombies: [boss] }))?.title).toContain('Jefe');
     expect(alerts.observe(horde({ zombies: [boss] }))).toBeNull();
     expect(alerts.observe(horde({ breakSeconds: 8 }))?.title).toBe('Oleada 1 superada');
@@ -28,6 +36,12 @@ describe('ArcadeAlerts', () => {
       (radius) => alerts.observe(island({ alive: 9, zone: zone(radius) }))?.title ?? null,
     );
     expect(titles).toEqual([null, 'La zona se cierra', null, null, 'La zona se cierra']);
+  });
+
+  it('avisa una vez de que el equipo está en peligro', () => {
+    const alerts = new ArcadeAlerts();
+    const titles = [60, 30, 25].map((teamHealth) => alerts.observe(horde({ teamHealth }))?.title);
+    expect(titles).toEqual([undefined, 'Equipo en peligro', undefined]);
   });
 
   it('avisa cuando quedan tres', () => {

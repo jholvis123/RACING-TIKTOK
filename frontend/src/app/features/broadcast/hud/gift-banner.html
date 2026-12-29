@@ -20,6 +20,8 @@
         <span class="reward">{{ rewards().BIG }}</span>
       } @else if (tier() === 'LEGENDARY') {
         <span class="reward">{{ rewards().LEGENDARY }}</span>
+      } @else if (rewards().NORMAL) {
+        <span class="reward">{{ rewards().NORMAL }}</span>
       }
     </div>
     @if (tier() === 'NORMAL') {

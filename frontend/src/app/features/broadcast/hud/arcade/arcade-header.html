@@ -28,15 +28,15 @@
 </div>
 @if (state.zombies; as world) {
   <div class="gauge panel">
-    <svg lucideHeart class="small base" aria-label="Generador de la base"></svg>
+    <svg lucideHeartPulse class="small base" aria-label="Equipo en pie"></svg>
     <div class="bar">
       <span
         class="fill"
-        [class.low]="world.baseHealth < 35"
-        [style.width.%]="world.baseHealth"
+        [class.low]="world.teamHealth < 35"
+        [style.width.%]="world.teamHealth"
       ></span>
     </div>
-    <span class="value">{{ world.baseHealth }} %</span>
+    <span class="value">{{ world.teamHealth }} %</span>
     <span class="waves" aria-hidden="true">
       @for (isReached of waves(); track $index) {
         <i [class.reached]="isReached"></i>

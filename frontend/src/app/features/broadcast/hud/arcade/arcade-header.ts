@@ -1,7 +1,7 @@
 import { Component, computed, input } from '@angular/core';
 import {
   LucideEye,
-  LucideHeart,
+  LucideHeartPulse,
   LucideSkull,
   LucideTimer,
   LucideTreePalm,
@@ -13,10 +13,10 @@ import { formatClock } from '../format';
 import { HUD } from '../hud-config';
 import { GAME_NAMES, ROUND_LABELS } from './game-labels';
 
-/** Juego, tiempo, público y lo que importa en cada uno: oleada y base, o quienes quedan en pie. */
+/** Juego, tiempo, público y lo que importa en cada uno: oleada y equipo en pie, o quienes quedan en pie. */
 @Component({
   selector: 'app-arcade-header',
-  imports: [LucideEye, LucideHeart, LucideSkull, LucideTimer, LucideTreePalm, LucideUsers],
+  imports: [LucideEye, LucideHeartPulse, LucideSkull, LucideTimer, LucideTreePalm, LucideUsers],
   templateUrl: './arcade-header.html',
   styleUrl: './arcade-header.css',
 })
@@ -26,9 +26,12 @@ export class ArcadeHeader {
   protected readonly name = computed(() => GAME_NAMES[this.snapshot().game]);
   protected readonly status = computed(() => {
     const { status, zombies } = this.snapshot();
-    return status === 'RUNNING' && zombies
-      ? `Oleada ${zombies.wave} de ${zombies.waves}`
-      : ROUND_LABELS[status];
+    if (status !== 'RUNNING') {
+      return ROUND_LABELS[status];
+    }
+    return zombies
+      ? `Sobrevivan: oleada ${zombies.wave} de ${zombies.waves}`
+      : 'Gana el último en pie';
   });
   protected readonly clock = computed(() => formatClock(this.snapshot().remainingSeconds));
   protected readonly urgent = computed(

@@ -14,7 +14,7 @@ export class HealthBars {
   private readonly tint: InstancedBufferAttribute;
   private readonly matrix = new Matrix4();
 
-  constructor(private readonly capacity = 160) {
+  constructor(private readonly capacity = 620) {
     const geometry = new PlaneGeometry(1, 1);
     this.fill = new InstancedBufferAttribute(new Float32Array(capacity * 2), 2);
     this.tint = new InstancedBufferAttribute(new Float32Array(capacity * 3), 3);

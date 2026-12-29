@@ -1,6 +1,7 @@
 import { PerspectiveCamera, Scene } from 'three';
 
 import { SoundSource } from '../audio/car-sound';
+import { SoundCue } from '../audio/cue-player';
 import { Theme } from '../theme/theme';
 import { ThemeUniforms } from '../theme/theme-uniforms';
 
@@ -16,6 +17,8 @@ export interface GameView {
   /** Líneas de velocidad, entre 0 y 1. */
   readonly speedEffect: number;
   readonly soundSources: readonly SoundSource[];
+  /** Sonidos de este fotograma. */
+  readonly cues: readonly SoundCue[];
   update(now: number, dt: number): void;
   dispose(): void;
 }

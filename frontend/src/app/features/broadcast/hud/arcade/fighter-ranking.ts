@@ -20,8 +20,8 @@ export class FighterRanking {
       .filter(({ position }) => position <= HUD.fighterRows)
       .map((fighter) => ({
         ...fighter,
-        // En la isla cuentan los rivales eliminados; en la base, los puntos.
-        value: this.game() === 'ARENA' ? fighter.kills : fighter.score,
+        // En la isla cuentan los rivales eliminados; en el pueblo, los puntos.
+        value: this.game() === 'ARENA' ? (fighter.kills ?? 0) : fighter.score,
       })),
   );
 }

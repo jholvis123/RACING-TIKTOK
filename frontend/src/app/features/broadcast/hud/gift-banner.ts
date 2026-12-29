@@ -6,7 +6,7 @@ import { GiftQueue } from './gift-queue';
 import { HUD } from './hud-config';
 
 /** Lo que consigue quien envía un regalo grande. */
-export type GiftRewards = Readonly<Record<'BIG' | 'LEGENDARY', string>>;
+export type GiftRewards = Readonly<Record<'BIG' | 'LEGENDARY', string> & { NORMAL?: string }>;
 
 /** Anuncia los regalos de uno en uno. */
 @Component({

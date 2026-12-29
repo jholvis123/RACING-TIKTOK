@@ -1,0 +1,46 @@
+.feed {
+  display: grid;
+  gap: 0.6cqw;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-self: start;
+  gap: 1cqw;
+  max-width: 100%;
+  padding: 0.5cqw 1.4cqw;
+  border-radius: 1.2cqw;
+  background: rgb(8 9 18 / 66%);
+  font-size: 2.6cqw;
+  font-weight: 700;
+  animation: enter 250ms ease-out;
+}
+
+.name {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.victim {
+  color: #ff9a8a;
+}
+
+.icon {
+  flex: none;
+  width: 2.8cqw;
+  height: 2.8cqw;
+  color: var(--hud-accent);
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateX(-4cqw);
+  }
+}

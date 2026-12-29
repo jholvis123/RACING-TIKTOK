@@ -62,7 +62,7 @@ export class HistoryPage {
 
   protected resultOf(round: RoundSummary): string {
     if (round.won !== null) {
-      return round.won ? 'El equipo resistió' : 'Cayó la base';
+      return round.won ? 'El equipo resistió' : 'Ganó la horda';
     }
     return round.winner ? `Ganó ${round.winner}` : 'Sin ganador';
   }

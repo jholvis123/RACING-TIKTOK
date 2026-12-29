@@ -35,6 +35,8 @@ export interface Outfit {
   readonly shirt?: Color;
   readonly pants?: Color;
   readonly glowingEyes?: Color;
+  /** Guantes en las dos manos: los golpes se leen a distancia. */
+  readonly gloves?: Color;
 }
 
 export interface CharacterPose {
@@ -52,6 +54,15 @@ export interface CharacterPose {
   aim: number;
   /** Golpe con el brazo derecho, de 0 a 1. */
   strike: number;
+  /** Puñetazos de cada brazo: negativo al cargar, 1 con el brazo extendido. */
+  punchLeft: number;
+  punchRight: number;
+  /** Pierna derecha al frente, de 0 a 1. */
+  kick: number;
+  /** Radianes que gira el cuerpo respecto a su rumbo. */
+  twist: number;
+  /** Cuerpo y cabeza hacia atrás al encajar un golpe, de 0 a 1. */
+  recoil: number;
   /** 1: tumbado en el suelo. */
   lying: number;
   crouch: number;
@@ -71,6 +82,11 @@ export function createPose(): CharacterPose {
     stride: 0,
     aim: 0,
     strike: 0,
+    punchLeft: 0,
+    punchRight: 0,
+    kick: 0,
+    twist: 0,
+    recoil: 0,
     lying: 0,
     crouch: 0,
     flash: 0,
@@ -116,7 +132,8 @@ export class Crowd {
     this.push('torso', this.root, shirt, flash);
     this.push('belt', this.root, WHITE, flash);
     for (const side of [-1, 1]) {
-      this.limb(side * BODY.hipSpread, BODY.hip, side * swing * 0.95 - pose.crouch * 0.9, 0);
+      const kick = side > 0 ? pose.kick * -1.7 : pose.kick * 0.5;
+      this.limb(side * BODY.hipSpread, BODY.hip, side * swing * 0.95 - pose.crouch * 0.9 + kick, 0);
       this.push('leg', this.part, pants, flash);
       this.push('shoe', this.part, WHITE, flash);
     }
@@ -124,14 +141,22 @@ export class Crowd {
       const rest = -side * swing * 0.9;
       const raised = -Math.PI / 2 + Math.sin(pose.phase * 0.5 + side) * 0.08;
       const strike = side > 0 ? Math.sin(pose.strike * Math.PI) * -2.1 : 0;
+      const punch = side > 0 ? pose.punchRight : pose.punchLeft;
+      const flail = pose.recoil * -1.1;
       this.limb(
         side * BODY.shoulderSpread,
         BODY.shoulder,
-        rest + (raised - rest) * pose.aim + strike,
-        side * (0.1 + pose.aim * -0.18),
+        rest + (raised - rest) * Math.max(pose.aim, punch) + strike + flail,
+        side * (0.1 + pose.aim * -0.18 + pose.recoil * 0.7),
+        // El brazo se estira al golpear y se recoge al cargar.
+        punch * 0.3,
       );
       this.push('arm', this.part, shirt, flash);
-      this.push('hand', this.part, skin, flash);
+      if (outfit.gloves) {
+        this.push('glove', this.part, outfit.gloves, flash);
+      } else {
+        this.push('hand', this.part, skin, flash);
+      }
       if (side > 0) {
         this.accessories(outfit, 'hand', this.part, shirt);
       }
@@ -139,7 +164,7 @@ export class Crowd {
     this.accessories(outfit, 'body', this.root, shirt);
 
     // La cabeza acompaña el paso con un leve cabeceo.
-    this.joint.makeRotationX(Math.sin(pose.phase * 2) * 0.05 * pose.stride);
+    this.joint.makeRotationX(Math.sin(pose.phase * 2) * 0.05 * pose.stride - pose.recoil * 0.6);
     this.joint.setPosition(0, BODY.neck, 0);
     this.part.multiplyMatrices(this.root, this.joint);
     this.push('head', this.part, skin, flash);
@@ -178,9 +203,10 @@ export class Crowd {
   }
 
   private placeRoot(pose: CharacterPose): void {
-    const lean = pose.stride * 0.16 + pose.crouch * 0.35 - pose.lying * (Math.PI / 2);
+    const lean =
+      pose.stride * 0.16 + pose.crouch * 0.35 - pose.lying * (Math.PI / 2) - pose.recoil * 0.42;
     const bob = Math.abs(Math.sin(pose.phase)) * 0.07 * pose.stride - pose.crouch * 0.16;
-    this.root.makeRotationY(pose.heading);
+    this.root.makeRotationY(pose.heading + pose.twist);
     this.root.multiply(this.turn.makeRotationX(lean));
     this.root.scale(SCALE.setScalar(pose.scale));
     this.root.setPosition(
@@ -190,10 +216,10 @@ export class Crowd {
     );
   }
 
-  private limb(x: number, y: number, swing: number, spread: number): void {
+  private limb(x: number, y: number, swing: number, spread: number, forward = 0): void {
     this.joint.makeRotationZ(spread);
     this.joint.premultiply(this.turn.makeRotationX(swing));
-    this.joint.setPosition(x, y, 0);
+    this.joint.setPosition(x, y, forward);
     this.part.multiplyMatrices(this.root, this.joint);
   }
 
@@ -224,7 +250,8 @@ export class Crowd {
   }
 
   private create(part: PartName): InstancedMesh {
-    const isPair = part === 'leg' || part === 'arm' || part === 'shoe' || part === 'hand';
+    const isPair =
+      part === 'leg' || part === 'arm' || part === 'shoe' || part === 'hand' || part === 'glove';
     const material: Material = part === 'glowingEyes' ? this.glow : this.solid;
     const mesh = new InstancedMesh(
       CHARACTER_PARTS[part](),

@@ -128,6 +128,9 @@ function buildSea(time: { value: number }): Mesh {
   return sea;
 }
 
+/** Lo alto va en la orilla: entre la cámara y la pelea no hay nada que tape. */
+const RIM = [35, 43] as const;
+
 /** Reparto que deja despejados el centro y los caminos. */
 function spots(random: () => number, count: number, near: number, far: number): Placement[] {
   return Array.from({ length: count }, () => {
@@ -142,7 +145,7 @@ function spots(random: () => number, count: number, near: number, far: number): 
 }
 
 function buildForest(random: () => number): Object3D[] {
-  const trees = spots(random, 46, 17, 42);
+  const trees = spots(random, 46, ...RIM);
   const leaf = (x: number, y: number, z: number, size: number) =>
     new IcosahedronGeometry(size, 0).translate(x, y, z);
   const crowns = instantiate(
@@ -209,9 +212,9 @@ function buildHuts(): Object3D[] {
       ],
     ],
     [
-      { position: new Vector3(-26, 0, -16), angle: 0.7 },
-      { position: new Vector3(25, 0, 20), angle: -2.2 },
-      { position: new Vector3(-17, 0, 28), angle: 2.5 },
+      { position: new Vector3(-30, 0, -29), angle: 0.7 },
+      { position: new Vector3(39, 0, -13), angle: -1.2 },
+      { position: new Vector3(-40, 0, -8), angle: 1.4 },
     ],
   );
 }
@@ -245,7 +248,7 @@ function buildWatchtower(): Object3D[] {
         standard('#3f7ab0', true),
       ],
     ],
-    [{ position: new Vector3(19, 0, -23), angle: 0.4 }],
+    [{ position: new Vector3(16, 0, -38), angle: 0.4 }],
   );
 }
 

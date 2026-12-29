@@ -8,13 +8,15 @@ if (!RACING_BRIDGE_KEY || !RACING_ADMIN_KEY) {
   throw new Error('Faltan RACING_BRIDGE_KEY y RACING_ADMIN_KEY.');
 }
 const [game = 'ZOMBIES', ...sizes] = process.argv.slice(2);
-const CROWDS = sizes.length ? sizes.map(Number) : [1, 10, 25, 50, 100, 200];
+const CROWDS = sizes.length ? sizes.map(Number) : [1, 10, 25, 50, 100, 200, ...(game === 'RACING' ? [] : [500])];
+/** Máximo de sucesos que admite una llamada. */
+const MAX_BATCH = 200;
 const SECONDS = 6;
 const BATCHES_PER_SECOND = 10;
 const SESSION = '/sessions/principal';
 const ORDERS = {
   RACING: ['turbo', 'escudo', 'salto', 'izquierda', 'derecha', 'reparar'],
-  ZOMBIES: ['atacar', 'reparar', 'curar', 'rescatar', 'recargar', 'defender'],
+  ZOMBIES: ['atacar', 'recoger', 'curar', 'rescatar', 'correr', 'reparar', 'izquierda'],
   ARENA: ['correr', 'atacar', 'saltar', 'defender', 'curar', 'esconderse'],
 }[game];
 
@@ -84,7 +86,10 @@ let joined = 0;
 for (const crowd of CROWDS) {
   const newcomers = Array.from({ length: crowd - joined }, (_, i) => event(joined + i + 1, 'JOIN'));
   joined = Math.max(joined, crowd);
-  if (newcomers.length) await call(RACING_BRIDGE_KEY, `/api${SESSION}/events`, 'POST', newcomers);
+  for (let i = 0; i < newcomers.length; i += MAX_BATCH) {
+    const group = newcomers.slice(i, i + MAX_BATCH);
+    await call(RACING_BRIDGE_KEY, `/api${SESSION}/events`, 'POST', group);
+  }
   const { status } = await admin(SESSION);
   if (status === 'WAITING' || status === 'COUNTDOWN') await admin(`${SESSION}/start`, 'POST');
   await sleep(500);
@@ -102,7 +107,7 @@ for (const crowd of CROWDS) {
     const batch = Array.from({ length: Math.ceil(crowd / BATCHES_PER_SECOND) }, () => {
       const person = 1 + Math.floor(Math.random() * crowd);
       const dice = Math.random();
-      return dice < 0.75
+      return dice < 0.4
         ? event(person, 'COMMENT', { comment: ORDERS[Math.floor(Math.random() * ORDERS.length)] })
         : dice < 0.95
           ? event(person, 'LIKE', { likes: 5 })
@@ -114,7 +119,7 @@ for (const crowd of CROWDS) {
       RACING_BRIDGE_KEY,
       `/api${SESSION}/events`,
       'POST',
-      [...batch, ...again].slice(0, 200),
+      [...batch, ...again].slice(0, MAX_BATCH),
     );
     latencies.push(performance.now() - tick);
     sent += batch.length + again.length;
