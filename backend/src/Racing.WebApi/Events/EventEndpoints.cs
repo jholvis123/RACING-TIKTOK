@@ -1,4 +1,5 @@
 using Racing.Application;
+using Racing.Application.Arcade;
 using Racing.Domain;
 using Racing.WebApi.Access;
 
@@ -13,7 +14,8 @@ public sealed record LiveEventRequest(
     string Username,
     DateTimeOffset Timestamp,
     Gift? Gift = null,
-    int Likes = 0);
+    int Likes = 0,
+    string? Comment = null);
 
 public sealed record AudienceRequest(int Viewers);
 
@@ -35,7 +37,7 @@ public static class EventEndpoints
         app.MapPut("/api/sessions/{sessionId}/audience", SetAudience).RequireAuthorization(KeyAccess.Bridge);
     }
 
-    private static IResult SetAudience(string sessionId, AudienceRequest audience, SessionRegistry sessions)
+    private static IResult SetAudience(string sessionId, AudienceRequest audience, GameRegistry sessions)
     {
         if (sessions.Find(sessionId) is not { } session)
         {
@@ -52,7 +54,7 @@ public static class EventEndpoints
     private static IResult Receive(
         string sessionId,
         LiveEventRequest?[] events,
-        SessionRegistry sessions,
+        GameRegistry sessions,
         LiveEventIngestor ingestor,
         TimeProvider clock)
     {
@@ -95,5 +97,6 @@ public static class EventEndpoints
         Timestamp = request.Timestamp < now ? request.Timestamp : now,
         Gift = request.Gift,
         Likes = request.Likes,
+        Comment = request.Comment,
     };
 }

@@ -1,4 +1,5 @@
 using Racing.Domain;
+using Racing.Domain.Arcade;
 
 namespace Racing.Application;
 
@@ -16,7 +17,7 @@ public sealed class SessionHost
 
     private readonly Lock gate = new();
     private readonly RaceRules rules;
-    private readonly SpeedProfile track;
+    private readonly IReadOnlyList<Circuit> circuits;
     private readonly RaceJournal journal;
     private readonly TimeProvider clock;
     private readonly long startMs;
@@ -30,13 +31,13 @@ public sealed class SessionHost
     private DateTimeOffset? startedAt;
     private DateTimeOffset? finishedAt;
 
-    internal SessionHost(string id, RaceRules rules, SpeedProfile track, RaceJournal journal, TimeProvider clock)
+    internal SessionHost(string id, RaceRules rules, IReadOnlyList<Circuit> circuits, RaceJournal journal, TimeProvider clock)
     {
         this.rules = rules;
-        this.track = track;
+        this.circuits = circuits;
         this.journal = journal;
         this.clock = clock;
-        session = new LiveSession(id, rules, track);
+        session = new LiveSession(id, rules, circuits);
         startMs = clock.GetUtcNow().ToUnixTimeMilliseconds();
     }
 
@@ -47,7 +48,7 @@ public sealed class SessionHost
     {
         lock (gate)
         {
-            session = new LiveSession(Id, rules, track, past);
+            session = new LiveSession(Id, rules, circuits, past);
         }
     }
 
@@ -80,6 +81,41 @@ public sealed class SessionHost
             command(session);
             RecordRace(before);
             RecordRace(session.Race);
+        }
+    }
+
+    public void Configure(GameSettings settings)
+    {
+        lock (gate)
+        {
+            session.Configure(settings);
+        }
+    }
+
+    public string? FixedCircuit
+    {
+        get
+        {
+            lock (gate)
+            {
+                return session.FixedCircuit;
+            }
+        }
+
+        set
+        {
+            lock (gate)
+            {
+                session.FixedCircuit = value;
+            }
+        }
+    }
+
+    public IReadOnlyList<Moment> TakeMoments()
+    {
+        lock (gate)
+        {
+            return session.TakeMoments();
         }
     }
 

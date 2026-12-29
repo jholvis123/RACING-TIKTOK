@@ -2,7 +2,7 @@ namespace Racing.Domain;
 
 /// <param name="Length">Metros por vuelta.</param>
 /// <param name="Curvature">Curvatura (1/m) en puntos equidistantes, empezando en la salida.</param>
-public sealed record TrackData(double Length, IReadOnlyList<double> Curvature);
+public sealed record TrackData(double Length, IReadOnlyList<double> Curvature, string Id = "clasico", string Name = "Circuito clásico");
 
 /// <summary>Velocidad máxima en cada punto para poder tomar las curvas que vienen.</summary>
 public sealed class SpeedProfile
@@ -16,6 +16,7 @@ public sealed class SpeedProfile
         {
             throw new ArgumentException("El circuito no tiene datos.", nameof(track));
         }
+        Length = track.Length;
         spacing = track.Length / track.Curvature.Count;
         limits = [.. track.Curvature.Select(c => Math.Sqrt(rules.Grip / Math.Max(Math.Abs(c), 1e-6)))];
 
@@ -27,6 +28,9 @@ public sealed class SpeedProfile
             current = Math.Min(current, Math.Sqrt(next * next + 2 * rules.Braking * spacing));
         }
     }
+
+    /// <summary>Metros por vuelta.</summary>
+    public double Length { get; }
 
     public double LimitAt(double distance) => limits[(int)(distance / spacing) % limits.Length];
 }

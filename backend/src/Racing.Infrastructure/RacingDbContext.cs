@@ -18,6 +18,9 @@ internal sealed class RacingDbContext(DbContextOptions<RacingDbContext> options)
     public DbSet<RaceEntity> Races => Set<RaceEntity>();
     public DbSet<ResultEntity> Results => Set<ResultEntity>();
     public DbSet<EventEntity> Events => Set<EventEntity>();
+    public DbSet<RoundEntity> Rounds => Set<RoundEntity>();
+    public DbSet<RoundResultEntity> RoundResults => Set<RoundResultEntity>();
+    public DbSet<GameSettingsEntity> GameSettings => Set<GameSettingsEntity>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -59,6 +62,38 @@ internal sealed class RacingDbContext(DbContextOptions<RacingDbContext> options)
                 .HasForeignKey(r => r.RaceId)
                 .OnDelete(DeleteBehavior.Restrict);
             result.HasOne(r => r.Player).WithMany().HasForeignKey(r => r.PlayerId).OnDelete(DeleteBehavior.Restrict);
+        });
+        model.Entity<RoundEntity>(round =>
+        {
+            round.ToTable("GameRounds");
+            round.Property(r => r.Id).ValueGeneratedNever();
+            round.Property(r => r.SessionId)
+                .HasMaxLength(SessionRegistry.MaxSessionIdLength)
+                .UseCollation(ExactCollation);
+            round.Property(r => r.Game).HasConversion<string>().HasMaxLength(EnumLength);
+            round.HasIndex(r => new { r.SessionId, r.Game, r.Number }).IsUnique();
+            round.HasOne<SessionEntity>().WithMany().HasForeignKey(r => r.SessionId).OnDelete(DeleteBehavior.Restrict);
+        });
+        model.Entity<RoundResultEntity>(result =>
+        {
+            result.ToTable("GameRoundResults");
+            result.HasKey(r => new { r.RoundId, r.PlayerId });
+            result.Property(r => r.Username).HasMaxLength(NameLength);
+            result.HasOne(r => r.Round)
+                .WithMany(r => r.Results)
+                .HasForeignKey(r => r.RoundId)
+                .OnDelete(DeleteBehavior.Restrict);
+            result.HasOne(r => r.Player).WithMany().HasForeignKey(r => r.PlayerId).OnDelete(DeleteBehavior.Restrict);
+        });
+        model.Entity<GameSettingsEntity>(settings =>
+        {
+            settings.ToTable("GameSettings");
+            settings.HasKey(s => new { s.SessionId, s.Game });
+            settings.Property(s => s.SessionId)
+                .HasMaxLength(SessionRegistry.MaxSessionIdLength)
+                .UseCollation(ExactCollation);
+            settings.Property(s => s.Game).HasConversion<string>().HasMaxLength(EnumLength);
+            settings.HasOne<SessionEntity>().WithMany().HasForeignKey(s => s.SessionId).OnDelete(DeleteBehavior.Restrict);
         });
         model.Entity<EventEntity>(liveEvent =>
         {

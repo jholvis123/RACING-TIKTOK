@@ -16,11 +16,24 @@ public sealed class SessionRegistry
         TrackData track,
         RaceJournal journal,
         TimeProvider clock)
+        : this(ids, rules, [track], journal, clock)
+    {
+    }
+
+    /// <param name="tracks">Circuitos, en el orden en que se corren.</param>
+    public SessionRegistry(
+        IEnumerable<string> ids,
+        RaceRules rules,
+        IReadOnlyList<TrackData> tracks,
+        RaceJournal journal,
+        TimeProvider clock)
     {
         rules.EnsureValid();
-        var profile = new SpeedProfile(track, rules);
-        sessions = ids.ToFrozenDictionary(id => id, id => new SessionHost(id, rules, profile, journal, clock));
+        Circuits = [.. tracks.Select(t => new Circuit(t.Id, t.Name, t.Length, new SpeedProfile(t, rules)))];
+        sessions = ids.ToFrozenDictionary(id => id, id => new SessionHost(id, rules, Circuits, journal, clock));
     }
+
+    public IReadOnlyList<Circuit> Circuits { get; }
 
     public IEnumerable<SessionHost> All => sessions.Values;
 

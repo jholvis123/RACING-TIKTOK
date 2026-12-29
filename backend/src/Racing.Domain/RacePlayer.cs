@@ -1,3 +1,5 @@
+using Racing.Domain.Arcade;
+
 namespace Racing.Domain;
 
 /// <summary>Coche de un espectador en una carrera concreta.</summary>
@@ -7,6 +9,11 @@ public sealed class RacePlayer
     private const double PacePeriodRange = 14;
     private readonly double pacePeriod;
     private readonly double pacePhase;
+    private readonly Dictionary<GameCommand, double> readyAt = [];
+    private double nextOrderAt;
+
+    /// <summary>Impulso ya recibido por regalos en esta carrera.</summary>
+    private double giftBoost;
     private double burstSeconds;
     private double restSeconds;
 
@@ -14,7 +21,8 @@ public sealed class RacePlayer
     {
         Player = player;
         JoinOrder = joinOrder;
-        var seed = StableHash($"{raceNumber}:{player.Id}");
+        Lane = joinOrder % TrackItems.Lanes;
+        var seed = StableHash.Of($"{raceNumber}:{player.Id}");
         pacePeriod = MinPacePeriod + PacePeriodRange * (seed & 0xFFFF) / 0xFFFF;
         pacePhase = (double)(seed >> 16) / 0xFFFF;
     }
@@ -44,6 +52,101 @@ public sealed class RacePlayer
     /// <summary>Coche dorado, por un regalo legendario.</summary>
     public bool IsGold { get; internal set; }
 
+    /// <summary>Carril que ha elegido, desde 0 a la izquierda.</summary>
+    public int Lane { get; private set; }
+
+    /// <summary>Energía para dar órdenes, de 0 a 100.</summary>
+    public double Energy { get; private set; } = 60;
+    public double ShieldSeconds { get; private set; }
+
+    /// <summary>En el aire no pisa nada.</summary>
+    public double AirSeconds { get; private set; }
+
+    /// <summary>Trompo tras un golpe.</summary>
+    public double SpinSeconds { get; private set; }
+
+    /// <summary>De 0, nuevo, a 100.</summary>
+    public double Damage { get; private set; }
+
+    /// <summary>Añade impulso por un regalo sin pasar del tope de la carrera.</summary>
+    internal void AddGiftBoost(double seconds, RaceRules rules)
+    {
+        var allowed = Math.Clamp(rules.MaxGiftBoostPerRace - giftBoost, 0, seconds);
+        giftBoost += allowed;
+        AddBoost(allowed, rules);
+    }
+
+    internal bool IsReady(GameCommand command, double now) =>
+        now >= nextOrderAt && now >= readyAt.GetValueOrDefault(command);
+
+    internal void Wait(GameCommand command, double now, double interval, double cooldown)
+    {
+        nextOrderAt = now + interval;
+        readyAt[command] = now + cooldown;
+    }
+
+    /// <returns>Si la orden se pudo cumplir.</returns>
+    internal bool Obey(GameCommand command, RaceRules rules)
+    {
+        switch (command)
+        {
+            case GameCommand.Turbo when Energy >= rules.TurboEnergy:
+                Energy -= rules.TurboEnergy;
+                AddBoost(rules.TurboSeconds, rules);
+                return true;
+            case GameCommand.Shield when Energy >= rules.ShieldEnergy:
+                Energy -= rules.ShieldEnergy;
+                ShieldSeconds = rules.ShieldSeconds;
+                return true;
+            case GameCommand.Left when Lane > 0:
+                Lane--;
+                return true;
+            case GameCommand.Right when Lane < TrackItems.Lanes - 1:
+                Lane++;
+                return true;
+            case GameCommand.Jump when AirSeconds <= 0 && SpinSeconds <= 0:
+                AirSeconds = rules.JumpSeconds;
+                return true;
+            case GameCommand.Repair when Damage > 0 && Energy >= rules.RepairEnergy:
+                Energy -= rules.RepairEnergy;
+                Damage = 0;
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>Aplica lo que el coche acaba de pisar.</summary>
+    /// <returns>Si ha sido un golpe.</returns>
+    internal bool Touch(TrackItemKind kind, RaceRules rules)
+    {
+        if (AirSeconds > 0)
+        {
+            return false;
+        }
+        switch (kind)
+        {
+            case TrackItemKind.Boost:
+                AddMomentum(9, rules);
+                return false;
+            case TrackItemKind.Ramp:
+                AirSeconds = rules.JumpSeconds * 1.3;
+                AddMomentum(4, rules);
+                return false;
+            default:
+                if (ShieldSeconds > 0)
+                {
+                    ShieldSeconds = 0; // El escudo aguanta un golpe.
+                    return false;
+                }
+                var isRock = kind != TrackItemKind.Oil;
+                SpinSeconds = isRock ? 1.5 : 1.1;
+                Momentum *= isRock ? 0.45 : 0.65;
+                Damage = Math.Min(100, Damage + (isRock ? 30 : 8));
+                return true;
+        }
+    }
+
     internal void AddBoost(double seconds, RaceRules rules) =>
         BoostSeconds = Math.Min(rules.MaxBoostSeconds, BoostSeconds + seconds);
 
@@ -53,11 +156,16 @@ public sealed class RacePlayer
     internal void Drive(double raceSeconds, double dt, RaceRules rules, SpeedProfile track)
     {
         var pace = 1 + rules.PaceVariation * Math.Sin(2 * Math.PI * (raceSeconds / pacePeriod + pacePhase));
-        IsBoosting = SpendBoost(dt, rules);
+        Energy = Math.Min(100, Energy + rules.EnergyPerSecond * dt);
+        ShieldSeconds = Math.Max(0, ShieldSeconds - dt);
+        AirSeconds = Math.Max(0, AirSeconds - dt);
+        SpinSeconds = Math.Max(0, SpinSeconds - dt);
+        IsBoosting = SpinSeconds <= 0 && SpendBoost(dt, rules);
         Momentum *= Math.Pow(0.5, dt / rules.MomentumHalfLife);
         // Un impulso lleva al máximo a cualquiera, haya tocado o no la pantalla.
         var cruise = IsBoosting ? rules.CruiseSpeed : rules.BaseSpeed + Momentum;
-        var factor = IsBoosting ? rules.BoostFactor : 1;
+        var factor = (IsBoosting ? rules.BoostFactor : 1) * (SpinSeconds > 0 ? 0.35 : 1)
+            * (1 - rules.DamageSlowdown * Damage / 100);
         var target = Math.Min(cruise * pace, track.LimitAt(Distance)) * factor;
         Move(Math.Min(target, rules.MaxSpeed), dt, rules);
         if (IsBoosting)
@@ -105,8 +213,4 @@ public sealed class RacePlayer
         Speed = Math.Clamp(target, Speed - rules.Braking * dt, Speed + rules.Acceleration * dt);
         Distance += Speed * dt;
     }
-
-    /// <summary>FNV-1a: string.GetHashCode cambia en cada ejecución y rompería el determinismo.</summary>
-    private static uint StableHash(string text) =>
-        text.Aggregate(2166136261u, (hash, c) => unchecked((hash ^ c) * 16777619u));
 }

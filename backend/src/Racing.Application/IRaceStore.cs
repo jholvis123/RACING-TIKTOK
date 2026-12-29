@@ -1,4 +1,6 @@
+using Racing.Application.Arcade;
 using Racing.Domain;
+using Racing.Domain.Arcade;
 
 namespace Racing.Application;
 
@@ -32,4 +34,18 @@ public interface IRaceStore
         CancellationToken cancellation);
 
     Task<IReadOnlyList<LeaderboardRow>> GetResultsAsync(Guid raceId, CancellationToken cancellation);
+
+    /// <summary>Ajustes guardados y última partida de cada juego.</summary>
+    Task<GamesPast> OpenGamesAsync(string sessionId, CancellationToken cancellation);
+
+    /// <summary>Partidas de zombis y de la isla, de la más reciente a la más antigua.</summary>
+    Task<IReadOnlyList<RoundSummary>> ListRoundsAsync(
+        string sessionId, GameKind? game, int take, CancellationToken cancellation);
+
+    Task<IReadOnlyList<RoundStandingRow>> GetRoundResultsAsync(Guid roundId, CancellationToken cancellation);
+
+    Task<IReadOnlyList<GameStats>> StatsAsync(string sessionId, CancellationToken cancellation);
+
+    /// <summary>Quienes más veces han quedado primeros en la isla o en las carreras.</summary>
+    Task<IReadOnlyList<TopPlayer>> TopPlayersAsync(string sessionId, int take, CancellationToken cancellation);
 }

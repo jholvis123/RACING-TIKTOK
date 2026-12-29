@@ -1,5 +1,7 @@
 using Racing.Application;
+using Racing.Application.Arcade;
 using Racing.Domain;
+using Racing.Domain.Arcade;
 
 namespace Racing.Tests;
 
@@ -38,4 +40,20 @@ internal sealed class StubStore : IRaceStore
 
     public Task<IReadOnlyList<LeaderboardRow>> GetResultsAsync(Guid raceId, CancellationToken cancellation) =>
         Task.FromResult<IReadOnlyList<LeaderboardRow>>([]);
+
+    public Task<GamesPast> OpenGamesAsync(string sessionId, CancellationToken cancellation) =>
+        Task.FromResult(new GamesPast(new Dictionary<GameKind, GameSettings>(), new Dictionary<GameKind, int>()));
+
+    public Task<IReadOnlyList<RoundSummary>> ListRoundsAsync(
+        string sessionId, GameKind? game, int take, CancellationToken cancellation) =>
+        Task.FromResult<IReadOnlyList<RoundSummary>>([]);
+
+    public Task<IReadOnlyList<RoundStandingRow>> GetRoundResultsAsync(Guid roundId, CancellationToken cancellation) =>
+        Task.FromResult<IReadOnlyList<RoundStandingRow>>([]);
+
+    public Task<IReadOnlyList<GameStats>> StatsAsync(string sessionId, CancellationToken cancellation) =>
+        Task.FromResult<IReadOnlyList<GameStats>>([]);
+
+    public Task<IReadOnlyList<TopPlayer>> TopPlayersAsync(string sessionId, int take, CancellationToken cancellation) =>
+        Task.FromResult<IReadOnlyList<TopPlayer>>([]);
 }

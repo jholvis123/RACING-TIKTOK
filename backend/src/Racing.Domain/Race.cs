@@ -23,22 +23,30 @@ public sealed class Race
     public const double StepSeconds = 0.05;
 
     private readonly RaceRules rules;
-    private readonly SpeedProfile track;
+    private readonly Circuit circuit;
     private readonly Dictionary<PlayerId, RacePlayer> byId = [];
     private readonly Dictionary<PlayerId, RacePlayer> retired = [];
     private List<RacePlayer> ranking = [];
     private int joined;
     private long phaseSteps;
 
-    public Race(Guid id, int number, RaceRules rules, SpeedProfile track)
+    public Race(Guid id, int number, RaceRules rules, Circuit circuit)
     {
         Id = id;
         Number = number;
         this.rules = rules;
-        this.track = track;
+        this.circuit = circuit;
+        Items = new TrackItems(circuit.Length, number, rules.TrackItems);
     }
 
     public Guid Id { get; }
+    public string CircuitId => circuit.Id;
+    public string CircuitName => circuit.Name;
+    public TrackItems Items { get; }
+
+    /// <summary>Golpes del último paso.</summary>
+    internal List<RacePlayer> Crashes { get; } = [];
+    internal bool MeteorsComing { get; private set; }
     public int Number { get; }
     public string Name => $"Gran Premio {Number}";
     public RaceStatus Status { get; private set; } = RaceStatus.Waiting;
@@ -151,7 +159,7 @@ public sealed class Race
         if (Status == RaceStatus.Running)
         {
             var seconds = phaseSteps * StepSeconds;
-            ranking.ForEach(r => r.Drive(seconds, StepSeconds, rules, track));
+            Drive(seconds);
             Rank();
         }
         else if (Status == RaceStatus.Finished)
@@ -167,6 +175,31 @@ public sealed class Race
         {
             Finish();
         }
+    }
+
+    private void Drive(double seconds)
+    {
+        Crashes.Clear();
+        MeteorsComing = false;
+        foreach (var racer in ranking)
+        {
+            var from = racer.Distance;
+            racer.Drive(seconds, StepSeconds, rules, circuit.Profile);
+            if (Items.Crossed(from, racer.Distance, racer.Lane) is { } item && racer.Touch(item.Kind, rules))
+            {
+                Crashes.Add(racer);
+            }
+        }
+        if (ranking.Count == 0)
+        {
+            return;
+        }
+        foreach (var meteor in Items.Step(StepSeconds, ranking[0].Distance))
+        {
+            Crashes.AddRange(ranking.Where(r =>
+                r.Lane == meteor.Lane && Items.Gap(r.Distance, meteor.Distance) < 4 && r.Touch(TrackItemKind.Rock, rules)));
+        }
+        MeteorsComing = Items.All.Any(i => i.Kind == TrackItemKind.Meteor);
     }
 
     private void Enter(RaceStatus status)

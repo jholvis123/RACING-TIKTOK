@@ -6,6 +6,6 @@
     <ProjectReference Include="../Racing.Infrastructure/Racing.Infrastructure.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <Content Update="track.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Update="tracks.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -98,6 +98,24 @@ public sealed record RaceRules
     public double FinalSprintSeconds { get; init; } = 30;
     public double FinalSprintFactor { get; init; } = 2;
 
+    /// <summary>Obstáculos, rampas, zonas de aceleración y meteoritos.</summary>
+    public bool TrackItems { get; init; }
+
+    /// <summary>Impulso por regalos que admite un coche en una carrera. Ayuda, pero no asegura la victoria.</summary>
+    public double MaxGiftBoostPerRace { get; init; } = 600;
+
+    /// <summary>Energía que se recupera sola cada segundo; las órdenes la gastan.</summary>
+    public double EnergyPerSecond { get; init; } = 4;
+    public double TurboEnergy { get; init; } = 35;
+    public double TurboSeconds { get; init; } = 4;
+    public double ShieldEnergy { get; init; } = 25;
+    public double ShieldSeconds { get; init; } = 7;
+    public double JumpSeconds { get; init; } = 0.9;
+    public double RepairEnergy { get; init; } = 30;
+
+    /// <summary>Parte de la velocidad que pierde un coche con todo el daño.</summary>
+    public double DamageSlowdown { get; init; } = 0.3;
+
     public GiftTier TierOf(Gift gift, int units) => ((long)gift.Diamonds * units) switch
     {
         var value when value >= LegendaryGiftDiamonds => GiftTier.Legendary,
@@ -139,6 +157,10 @@ public sealed record RaceRules
         Require(BigGiftDiamonds > 0 && LegendaryGiftDiamonds > BigGiftDiamonds, "los regalos grandes");
         Require(BigSpotlightSeconds >= 0 && LegendarySpotlightSeconds >= 0, "los segundos de cámara");
         Require(FinalSprintSeconds >= 0 && FinalSprintFactor >= 1, "la recta final");
+        Require(MaxGiftBoostPerRace >= 0 && EnergyPerSecond >= 0, "MaxGiftBoostPerRace y EnergyPerSecond");
+        Require(TurboEnergy >= 0 && ShieldEnergy >= 0 && RepairEnergy >= 0, "la energía de las órdenes");
+        Require(TurboSeconds > 0 && ShieldSeconds > 0 && JumpSeconds > 0, "la duración de las órdenes");
+        Require(DamageSlowdown is >= 0 and < 1, "DamageSlowdown");
     }
 
     private static void Require(bool condition, string what)

@@ -95,6 +95,29 @@ namespace Racing.Infrastructure.Migrations
                     b.ToTable("LiveEvents", (string)null);
                 });
 
+            modelBuilder.Entity("Racing.Infrastructure.Entities.GameSettingsEntity", b =>
+                {
+                    b.Property<string>("SessionId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("Game")
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<string>("Json")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("SessionId", "Game");
+
+                    b.ToTable("GameSettings", (string)null);
+                });
+
             modelBuilder.Entity("Racing.Infrastructure.Entities.PlayerEntity", b =>
                 {
                     b.Property<long>("Id")
@@ -204,6 +227,71 @@ namespace Racing.Infrastructure.Migrations
                     b.ToTable("RaceResults", (string)null);
                 });
 
+            modelBuilder.Entity("Racing.Infrastructure.Entities.RoundEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("FinishedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Game")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SessionId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<bool?>("Won")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SessionId", "Game", "Number")
+                        .IsUnique();
+
+                    b.ToTable("GameRounds", (string)null);
+                });
+
+            modelBuilder.Entity("Racing.Infrastructure.Entities.RoundResultEntity", b =>
+                {
+                    b.Property<Guid>("RoundId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long>("PlayerId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Score")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("Survived")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.HasKey("RoundId", "PlayerId");
+
+                    b.HasIndex("PlayerId");
+
+                    b.ToTable("GameRoundResults", (string)null);
+                });
+
             modelBuilder.Entity("Racing.Infrastructure.Entities.SessionEntity", b =>
                 {
                     b.Property<string>("Id")
@@ -241,6 +329,15 @@ namespace Racing.Infrastructure.Migrations
                     b.Navigation("Player");
                 });
 
+            modelBuilder.Entity("Racing.Infrastructure.Entities.GameSettingsEntity", b =>
+                {
+                    b.HasOne("Racing.Infrastructure.Entities.SessionEntity", null)
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Racing.Infrastructure.Entities.RaceEntity", b =>
                 {
                     b.HasOne("Racing.Infrastructure.Entities.SessionEntity", null)
@@ -267,7 +364,40 @@ namespace Racing.Infrastructure.Migrations
                     b.Navigation("Player");
                 });
 
+            modelBuilder.Entity("Racing.Infrastructure.Entities.RoundEntity", b =>
+                {
+                    b.HasOne("Racing.Infrastructure.Entities.SessionEntity", null)
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Racing.Infrastructure.Entities.RoundResultEntity", b =>
+                {
+                    b.HasOne("Racing.Infrastructure.Entities.PlayerEntity", "Player")
+                        .WithMany()
+                        .HasForeignKey("PlayerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Racing.Infrastructure.Entities.RoundEntity", "Round")
+                        .WithMany("Results")
+                        .HasForeignKey("RoundId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Player");
+
+                    b.Navigation("Round");
+                });
+
             modelBuilder.Entity("Racing.Infrastructure.Entities.RaceEntity", b =>
+                {
+                    b.Navigation("Results");
+                });
+
+            modelBuilder.Entity("Racing.Infrastructure.Entities.RoundEntity", b =>
                 {
                     b.Navigation("Results");
                 });

@@ -1,12 +1,13 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Racing.Application;
+using Racing.Application.Arcade;
 using Racing.Domain;
 using Racing.Infrastructure.Entities;
 
 namespace Racing.Infrastructure;
 
-internal sealed class SqlRaceStore(IDbContextFactory<RacingDbContext> contexts) : IRaceStore
+internal sealed partial class SqlRaceStore(IDbContextFactory<RacingDbContext> contexts) : IRaceStore
 {
     private const string RemovedProvider = "eliminado";
     private const string RemovedName = "Espectador";
@@ -63,9 +64,12 @@ internal sealed class SqlRaceStore(IDbContextFactory<RacingDbContext> contexts) 
         await using var db = await contexts.CreateDbContextAsync(cancellation);
         var races = entries.OfType<RaceChanged>().ToList();
         var events = entries.OfType<EventProcessed>().ToList();
-        var players = await SavePlayersAsync(db, races, events, cancellation);
+        var rounds = entries.OfType<RoundPlayed>().ToList();
+        var players = await SavePlayersAsync(db, races, events, rounds, cancellation);
         await SaveRacesAsync(db, races, players, cancellation);
         await SaveEventsAsync(db, events, players, cancellation);
+        await SaveRoundsAsync(db, rounds, players, cancellation);
+        await SaveSettingsAsync(db, [.. entries.OfType<SettingsChanged>()], cancellation);
         await db.SaveChangesAsync(cancellation); // Una sola transacción.
     }
 
@@ -86,9 +90,12 @@ internal sealed class SqlRaceStore(IDbContextFactory<RacingDbContext> contexts) 
 
         var gone = db.Players.Where(p => p.LastSeenAt < before && p.Provider != RemovedProvider);
         var players = await gone
-            .Where(p => !db.Results.Any(r => r.PlayerId == p.Id) && !db.Events.Any(e => e.PlayerId == p.Id))
+            .Where(p => !db.Results.Any(r => r.PlayerId == p.Id) && !db.RoundResults.Any(r => r.PlayerId == p.Id) && !db.Events.Any(e => e.PlayerId == p.Id))
             .ExecuteDeleteAsync(cancellation);
         await db.Results
+            .Where(r => gone.Any(p => p.Id == r.PlayerId))
+            .ExecuteUpdateAsync(result => result.SetProperty(r => r.Username, RemovedName), cancellation);
+        await db.RoundResults
             .Where(r => gone.Any(p => p.Id == r.PlayerId))
             .ExecuteUpdateAsync(result => result.SetProperty(r => r.Username, RemovedName), cancellation);
         players += await gone.ExecuteUpdateAsync(
@@ -136,11 +143,13 @@ internal sealed class SqlRaceStore(IDbContextFactory<RacingDbContext> contexts) 
         RacingDbContext db,
         List<RaceChanged> races,
         List<EventProcessed> events,
+        List<RoundPlayed> rounds,
         CancellationToken cancellation)
     {
         var seen = events
             .Select(e => (Id: e.Event.PlayerId, e.Event.Username, e.At))
             .Concat(races.SelectMany(r => (r.Result?.Standings ?? []).Select(s => (Id: s.PlayerId, s.Username, r.At))))
+            .Concat(rounds.SelectMany(r => r.Result.Standings.Select(s => (Id: s.PlayerId, s.Username, r.At))))
             .OrderBy(p => p.At)
             .ToList();
         var ids = seen.Select(p => p.Id.ExternalId).Distinct().ToList();

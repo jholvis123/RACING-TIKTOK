@@ -1,3 +1,5 @@
+using Racing.Domain.Arcade;
+
 namespace Racing.Domain;
 
 /// <summary>Suceso apto para mostrarse en pantalla. No incluye el texto de los comentarios.</summary>
@@ -31,8 +33,17 @@ public sealed class LiveSession
         "#ff2d55", "#0a84ff", "#ff7ac8", "#30d158", "#bf5af2", "#ff5a1f", "#64d2ff", "#f2f2f7",
     ];
 
-    private readonly RaceRules rules;
-    private readonly SpeedProfile track;
+    private const int MaxMoments = 100;
+    private readonly IReadOnlyList<Circuit> circuits;
+    private readonly List<Moment> moments = [];
+    private RaceRules rules;
+    private RaceRules pendingRules;
+    private PlayerId? leader;
+    private double leaderSince;
+    private double crashToldAt = -60;
+    private bool sprintTold;
+    private bool meteorsTold;
+    private RaceStatus toldStatus;
     private readonly Dictionary<PlayerId, Player> players = [];
     private readonly RecentKeys<bool> processedEvents = new(RememberedEvents);
     private readonly RecentKeys<int> streakUnits = new(RememberedEvents);
@@ -49,11 +60,17 @@ public sealed class LiveSession
 
     /// <param name="past">Lo ocurrido antes de reiniciar el servidor, si lo hubo.</param>
     public LiveSession(string id, RaceRules rules, SpeedProfile track, SessionPast? past = null)
+        : this(id, rules, [new Circuit("clasico", "Circuito clásico", track.Length, track)], past)
+    {
+    }
+
+    /// <param name="circuits">Se corren por turnos.</param>
+    public LiveSession(string id, RaceRules rules, IReadOnlyList<Circuit> circuits, SessionPast? past = null)
     {
         CrowdLikeGoal = rules.MinCrowdLikeGoal;
         Id = id;
-        this.rules = rules;
-        this.track = track;
+        this.rules = pendingRules = rules;
+        this.circuits = circuits;
         foreach (var liveEvent in past?.Events ?? [])
         {
             processedEvents.Set(EventKey(liveEvent), true);
@@ -66,6 +83,12 @@ public sealed class LiveSession
     }
 
     public string Id { get; }
+
+    /// <summary>Órdenes y regalos admitidos. Vale al momento; las duraciones, desde la siguiente carrera.</summary>
+    public GameSettings Settings { get; private set; } = new();
+
+    /// <summary>Circuito fijo, o nulo para recorrerlos por turnos.</summary>
+    public string? FixedCircuit { get; set; }
     public Race Race { get; private set; }
 
     /// <summary>Tiempo de juego transcurrido; nunca retrocede.</summary>
@@ -107,7 +130,8 @@ public sealed class LiveSession
         {
             LiveEventType.Gift => ReceiveGift(player, liveEvent),
             LiveEventType.Like => ReceiveLikes(player, liveEvent.Likes),
-            LiveEventType.Follow or LiveEventType.Comment => Announce(liveEvent.Type, player),
+            LiveEventType.Comment => ReceiveComment(player, liveEvent.Comment),
+            LiveEventType.Follow => Announce(liveEvent.Type, player),
             _ => hasCar ? EventOutcome.Accepted : EventOutcome.RaceFull,
         };
     }
@@ -151,6 +175,34 @@ public sealed class LiveSession
 
     public void FinishRace() => Race.Finish();
 
+    public void Configure(GameSettings settings)
+    {
+        Settings = settings;
+        pendingRules = pendingRules with
+        {
+            CountdownSeconds = settings.CountdownSeconds,
+            RaceSeconds = settings.RoundSeconds,
+            ResultsSeconds = settings.ResultsSeconds,
+            AutoStart = settings.AutoStart,
+            MaxRacers = settings.MaxPlayers,
+            InactiveSeconds = settings.InactiveSeconds,
+            BigGiftDiamonds = settings.BigGiftDiamonds,
+            LegendaryGiftDiamonds = settings.LegendaryGiftDiamonds,
+        };
+        if (Race.Status == RaceStatus.Waiting && Race.Ranking.Count == 0)
+        {
+            Race = CreateRace(Race.Number);
+        }
+    }
+
+    /// <summary>Lo ocurrido desde la última consulta que merece contarse.</summary>
+    public IReadOnlyList<Moment> TakeMoments()
+    {
+        Moment[] taken = [.. moments];
+        moments.Clear();
+        return taken;
+    }
+
     /// <summary>Descarta la carrera actual y a los espectadores.</summary>
     public void Reset()
     {
@@ -169,6 +221,7 @@ public sealed class LiveSession
         steps++;
         Race.Step();
         BoostCrowdAtGoal();
+        NoticeMoments();
         if (Race.AcceptsRacers)
         {
             spotlights.Step(Race.StepSeconds, id => Race.Find(id) is not null);
@@ -180,6 +233,102 @@ public sealed class LiveSession
         if (rules.AutoStart && Race.Status == RaceStatus.Waiting && Race.Ranking.Count > 0)
         {
             Race.Start();
+        }
+    }
+
+    private EventOutcome ReceiveComment(Player player, string? comment)
+    {
+        if (CommandParser.Parse(GameKind.Racing, comment) is not { } command)
+        {
+            return Announce(LiveEventType.Comment, player);
+        }
+        if (command == GameCommand.Join)
+        {
+            return EventOutcome.Accepted;
+        }
+        if (!Settings.CommandsEnabled || Settings.DisabledCommands.Contains(command)
+            || Race.Status != RaceStatus.Running
+            || Race.Find(player.Id) is not { } racer
+            || !racer.IsReady(command, ElapsedSeconds)
+            || !racer.Obey(command, rules))
+        {
+            return EventOutcome.Ignored;
+        }
+        var cooldown = Settings.Cooldowns.TryGetValue(command, out var own) ? own : command switch
+        {
+            GameCommand.Turbo => 12,
+            GameCommand.Shield => 14,
+            GameCommand.Jump => 3,
+            GameCommand.Repair => 8,
+            _ => 1,
+        };
+        racer.Wait(command, ElapsedSeconds, Settings.CommandIntervalSeconds, cooldown);
+        if (command == GameCommand.Turbo && racer.Position <= 5)
+        {
+            Tell(new Moment(MomentKind.Ability, MomentPriority.Highlight, player.Username, Amount: racer.Position, Detail: "turbo"));
+        }
+        return EventOutcome.Accepted;
+    }
+
+    /// <summary>Compara la carrera con lo último contado: líder nuevo, golpes, recta final y ganador.</summary>
+    private void NoticeMoments()
+    {
+        if (toldStatus != Race.Status)
+        {
+            toldStatus = Race.Status;
+            var racers = Race.Ranking.Count;
+            if (Race.Status == RaceStatus.Countdown)
+            {
+                Tell(new Moment(MomentKind.RoundSoon, MomentPriority.Highlight, Amount: racers, Detail: Race.CircuitName));
+            }
+            else if (Race.Status == RaceStatus.Running)
+            {
+                (leader, sprintTold, meteorsTold, crashToldAt) = (null, false, false, ElapsedSeconds);
+                Tell(new Moment(MomentKind.RoundStarted, MomentPriority.Highlight, Amount: racers));
+            }
+            else if (Race.Result?.Standings.Count > 0)
+            {
+                var standings = Race.Result.Standings;
+                Tell(new Moment(MomentKind.Winner, MomentPriority.RoundEnd, standings[0].Username, standings.Count > 1 ? standings[1].Username : null));
+            }
+        }
+        if (Race.Status != RaceStatus.Running || Race.Ranking.Count == 0)
+        {
+            return;
+        }
+        var first = Race.Ranking[0];
+        if (leader != first.Player.Id && ElapsedSeconds - leaderSince > 6)
+        {
+            if (leader is not null)
+            {
+                Tell(new Moment(MomentKind.LeaderChanged, MomentPriority.Highlight, first.Player.Username,
+                    Race.Ranking.Count > 1 ? Race.Ranking[1].Player.Username : null));
+            }
+            (leader, leaderSince) = (first.Player.Id, ElapsedSeconds);
+        }
+        if (Race.IsFinalSprint && !sprintTold)
+        {
+            sprintTold = true;
+            Tell(new Moment(MomentKind.FinalSprint, MomentPriority.RoundEnd, first.Player.Username));
+        }
+        if (Race.MeteorsComing && !meteorsTold)
+        {
+            Tell(new Moment(MomentKind.HazardSoon, MomentPriority.Highlight, Detail: "meteoritos"));
+        }
+        meteorsTold = Race.MeteorsComing;
+        if (ElapsedSeconds - crashToldAt > 12 && Race.Crashes.MinBy(r => r.Position) is { Position: <= 6 } crashed)
+        {
+            crashToldAt = ElapsedSeconds;
+            Tell(new Moment(MomentKind.Crash, MomentPriority.Highlight, crashed.Player.Username, Amount: crashed.Position));
+        }
+    }
+
+    private void Tell(Moment moment)
+    {
+        moments.Add(moment);
+        if (moments.Count > MaxMoments)
+        {
+            moments.RemoveAt(0);
         }
     }
 
@@ -231,6 +380,7 @@ public sealed class LiveSession
         {
             Race.Join(player);
             Announce(LiveEventType.Join, player);
+            Tell(new Moment(MomentKind.Welcome, MomentPriority.Chatter, player.Username));
             return true;
         }
         // Con el podio en pantalla no hay carrera a la que entrar: tendrá coche en la siguiente.
@@ -259,13 +409,17 @@ public sealed class LiveSession
         {
             return EventOutcome.Duplicate;
         }
-        GiveBoost(player, rules.BoostSecondsFor(gift, units));
+        if (Settings.GiftsEnabled)
+        {
+            GiveBoost(player, rules.BoostSecondsFor(gift, units), isGift: true);
+        }
         // En una racha, cada categoría se celebra una sola vez: cuando el total la alcanza.
         var tier = rules.TierOf(gift, gift.Count);
         var isNewTier = tier > rules.TierOf(gift, gift.Count - units);
         if (isNewTier)
         {
             spotlights.Add(new Spotlight(player.Id, tier), rules.SpotlightSecondsFor(tier));
+            Tell(new Moment(MomentKind.BigGift, MomentPriority.BigGift, player.Username, gift.Name, gift.Count));
         }
         Credit(player, (long)gift.Diamonds * units, isNewTier && tier == GiftTier.Legendary);
         return Announce(LiveEventType.Gift, player, gift, StreakKey(liveEvent, gift), tier);
@@ -311,11 +465,18 @@ public sealed class LiveSession
 
     private double SprintFactor => Race.IsFinalSprint ? rules.FinalSprintFactor : 1;
 
-    private void GiveBoost(Player player, double seconds)
+    private void GiveBoost(Player player, double seconds, bool isGift = false)
     {
         if (Race.AcceptsRacers && Race.Find(player.Id) is { } racer)
         {
-            racer.AddBoost(seconds * SprintFactor, rules);
+            if (isGift)
+            {
+                racer.AddGiftBoost(seconds * SprintFactor, rules);
+            }
+            else
+            {
+                racer.AddBoost(seconds * SprintFactor, rules);
+            }
         }
         else
         {
@@ -390,5 +551,10 @@ public sealed class LiveSession
         }
     }
 
-    private Race CreateRace(int number) => new(Guid.NewGuid(), number, rules, track);
+    private Race CreateRace(int number)
+    {
+        rules = pendingRules;
+        var circuit = circuits.FirstOrDefault(c => c.Id == FixedCircuit) ?? circuits[(number - 1) % circuits.Count];
+        return new Race(Guid.NewGuid(), number, rules, circuit);
+    }
 }

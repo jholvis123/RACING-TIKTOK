@@ -13,6 +13,9 @@ public static class LiveEventValidator
     private const int MaxDiamonds = 1_000_000;
     private const int MaxLikes = 10_000;
 
+    /// <summary>TikTok admite 150; más largo no es una orden ni algo que contestar.</summary>
+    private const int MaxComment = 500;
+
     /// <returns>El suceso saneado, o el motivo por el que se rechaza.</returns>
     public static (LiveEvent? Event, string? Error) Validate(LiveEvent candidate)
     {
@@ -33,11 +36,12 @@ public static class LiveEventValidator
         {
             return candidate.Likes is < 1 or > MaxLikes
                 ? (null, "Cantidad de likes fuera de rango.")
-                : (candidate with { Username = username, Gift = null }, null);
+                : (candidate with { Username = username, Gift = null, Comment = null }, null);
         }
         if (candidate.Type != LiveEventType.Gift)
         {
-            return (candidate with { Username = username, Gift = null, Likes = 0 }, null);
+            var comment = candidate.Type == LiveEventType.Comment ? CleanText(candidate.Comment, MaxComment) : null;
+            return (candidate with { Username = username, Gift = null, Likes = 0, Comment = comment }, null);
         }
         if (candidate.Gift is not { } gift || !IsId(gift.Id) || CleanName(gift.Name).Length == 0)
         {
@@ -51,7 +55,7 @@ public static class LiveEventValidator
         {
             return (null, "Identificador de racha no válido.");
         }
-        return (candidate with { Username = username, Likes = 0, Gift = gift with { Name = CleanName(gift.Name) } }, null);
+        return (candidate with { Username = username, Likes = 0, Comment = null, Gift = gift with { Name = CleanName(gift.Name) } }, null);
     }
 
     /// <summary>Sin espacios en los extremos: SQL Server los ignora al comparar y mezclaría identidades.</summary>
@@ -59,7 +63,9 @@ public static class LiveEventValidator
         !string.IsNullOrWhiteSpace(id) && id.Length <= MaxIdLength && id.Trim().Length == id.Length;
 
     /// <summary>Quita caracteres de control y de formato, que podrían alterar el texto en pantalla.</summary>
-    private static string CleanName(string? name)
+    private static string CleanName(string? name) => CleanText(name, MaxNameLength);
+
+    private static string CleanText(string? name, int maxLength)
     {
         var builder = new StringBuilder();
         var length = 0;
@@ -71,7 +77,7 @@ public static class LiveEventValidator
             {
                 continue;
             }
-            if (++length > MaxNameLength)
+            if (++length > maxLength)
             {
                 break;
             }

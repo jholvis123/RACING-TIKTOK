@@ -21,7 +21,13 @@ public sealed record RaceSnapshot(
     IReadOnlyList<RacerDto> Racers,
     IReadOnlyList<FeedEntryDto> RecentEvents,
     InteractionDto Interaction,
-    int? Viewers = null);
+    int? Viewers = null,
+    string? Circuit = null,
+    string? CircuitName = null,
+    IReadOnlyList<TrackItemDto>? Items = null);
+
+/// <param name="Fall">Segundos que tarda en caer, si es un meteorito.</param>
+public sealed record TrackItemDto(int Id, TrackItemKind Kind, double Distance, int Lane, double Fall);
 
 /// <summary>Lo que el público puede lograr ahora mismo.</summary>
 /// <param name="CrowdBoost">Todos tienen impulso porque el público alcanzó la meta de likes.</param>
@@ -57,7 +63,13 @@ public sealed record RacerDto(
     RacerStatus Status,
     bool Boosting,
     bool Gold,
-    double? FinishTime);
+    double? FinishTime,
+    int Lane = 2,
+    int Energy = 0,
+    int Damage = 0,
+    bool Shield = false,
+    bool Airborne = false,
+    bool Spinning = false);
 
 public sealed record FeedEntryDto(string Id, LiveEventType Type, string Username, GiftSummary? Gift);
 
@@ -79,7 +91,11 @@ internal static class SnapshotMapper
             Math.Round(race.RemainingSeconds, 2),
             [.. race.Ranking.Select(r => ToDto(r, race.Status, rules.RaceSeconds))],
             [.. session.Feed.Select(e => ToDto(e, startMs))],
-            ToInteraction(session, rules));
+            ToInteraction(session, rules),
+            Circuit: race.CircuitId,
+            CircuitName: race.CircuitName,
+            Items: [.. race.Items.All.Select(i =>
+                new TrackItemDto(i.Id, i.Kind, Math.Round(i.Distance, 1), i.Lane, Math.Round(Math.Max(0, i.FallSeconds), 2)))]);
     }
 
     private static InteractionDto ToInteraction(LiveSession session, RaceRules rules) => new(
@@ -109,7 +125,13 @@ internal static class SnapshotMapper
             StatusOf(racer, race),
             racer.IsBoosting,
             racer.IsGold,
-            finished ? raceSeconds : null);
+            finished ? raceSeconds : null,
+            racer.Lane,
+            (int)racer.Energy,
+            (int)racer.Damage,
+            racer.ShieldSeconds > 0,
+            racer.AirSeconds > 0,
+            racer.SpinSeconds > 0);
     }
 
     private static RacerStatus StatusOf(RacePlayer racer, RaceStatus race) => race switch
@@ -120,7 +142,7 @@ internal static class SnapshotMapper
         _ => RacerStatus.Ready,
     };
 
-    private static FeedEntryDto ToDto(FeedEntry entry, long startMs) => new(
+    public static FeedEntryDto ToDto(this FeedEntry entry, long startMs) => new(
         $"{startMs}-{entry.Id}",
         entry.Type,
         entry.Username,

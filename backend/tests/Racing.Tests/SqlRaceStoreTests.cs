@@ -1,7 +1,9 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 using Racing.Application;
+using Racing.Application.Arcade;
 using Racing.Domain;
+using Racing.Domain.Arcade;
 using Racing.Infrastructure;
 
 namespace Racing.Tests;
@@ -153,5 +155,30 @@ public sealed class SqlRaceStoreTests : IAsyncLifetime
         await Store.SaveAsync([Change(back, 3, RaceStatus.Finished, 90, "ana")], default);
         Assert.Equal("@ana", Assert.Single(await Store.GetResultsAsync(back, default)).Username);
         Assert.Equal("Espectador", (await Store.GetResultsAsync(old, default))[0].Username);
+    }
+
+    [SqlFact]
+    public async Task Guarda_las_partidas_y_los_ajustes_de_los_juegos()
+    {
+        var ana = new PlayerId("tiktok", "1");
+        var luis = new PlayerId("tiktok", "2");
+        var round = new RoundPlayed(
+            "s1", Now, Guid.NewGuid(), GameKind.Zombies, 4, Now.AddMinutes(-3),
+            new RoundResult(true, "ana", [new(ana, "ana", 1, 90, true), new(luis, "luis", 2, 40, false)]));
+        var settings = new GameSettings { Waves = 3, Cooldowns = new Dictionary<GameCommand, double> { [GameCommand.Attack] = 2 } };
+        await Store.SaveAsync([round, new SettingsChanged("s1", Now, GameKind.Zombies, settings)], default);
+        await Store.SaveAsync([round, new SettingsChanged("s1", Now, GameKind.Zombies, settings with { Waves = 7 })], default);
+
+        var past = await Store.OpenGamesAsync("s1", default);
+        Assert.Equal((4, 7), (past.LastNumbers[GameKind.Zombies], past.Settings[GameKind.Zombies].Waves));
+        Assert.Equal(2, past.Settings[GameKind.Zombies].Cooldowns[GameCommand.Attack]);
+        var summary = Assert.Single(await Store.ListRoundsAsync("s1", null, 10, default));
+        Assert.Equal((2, "ana", true), (summary.Participants, summary.Winner, summary.Won));
+        Assert.Equal(["ana", "luis"], (await Store.GetRoundResultsAsync(round.RoundId, default)).Select(r => r.Username));
+        Assert.Equal(1, (await Store.StatsAsync("s1", default)).Single(s => s.Game == GameKind.Zombies).TeamWins);
+        Assert.Equal(new TopPlayer("ana", 1, 1), (await Store.TopPlayersAsync("s1", 5, default))[0]);
+
+        await Store.PurgeAsync(Now.AddYears(1), default);
+        Assert.DoesNotContain("ana", (await Store.GetRoundResultsAsync(round.RoundId, default)).Select(r => r.Username));
     }
 }

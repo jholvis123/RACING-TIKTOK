@@ -1,14 +1,13 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
+using Racing.WebApi;
 using Racing.WebApi.Access;
 using Racing.WebApi.Events;
+using Racing.WebApi.Games;
 using Racing.WebApi.Hosting;
 using Racing.WebApi.Hubs;
 using Racing.WebApi.Races;
 using Racing.WebApi.Simulator;
 
 var builder = WebApplication.CreateBuilder(args);
-var enums = new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseUpper, allowIntegerValues: false);
 
 if (builder.Environment.IsLive())
 {
@@ -17,11 +16,12 @@ if (builder.Environment.IsLive())
 builder.AddServerLimits();
 builder.Services.AddRacing(builder.Configuration, builder.Environment);
 builder.Services.AddProblemDetails();
-builder.Services.ConfigureHttpJsonOptions(json => json.SerializerOptions.Converters.Add(enums));
+builder.Services.ConfigureHttpJsonOptions(json => json.SerializerOptions.Converters.Add(ApiJson.Enums));
 builder.Services
     .AddSignalR(options => options.MaximumReceiveMessageSize = 1024)
-    .AddJsonProtocol(json => json.PayloadSerializerOptions.Converters.Add(enums));
-if (builder.Environment.IsDevelopment())
+    .AddJsonProtocol(json => json.PayloadSerializerOptions.Converters.Add(ApiJson.Enums));
+var canSimulate = builder.Environment.IsDevelopment() || builder.Configuration.GetValue<bool>("Racing:Simulator");
+if (canSimulate)
 {
     builder.Services.AddSimulator();
 }
@@ -41,10 +41,11 @@ app.UseAuthorization();
 app.MapGet("/health", () => Results.Ok());
 app.MapRaces();
 app.MapEvents();
+app.MapGames();
 app.MapHub<RacingHub>(KeyAccess.HubPath).RequireAuthorization(KeyAccess.Screen);
-if (app.Environment.IsDevelopment())
+if (canSimulate)
 {
-    app.MapSimulator();
+    app.MapSimulator(isProtected: !app.Environment.IsDevelopment());
 }
 await app.RestoreRacingAsync();
 await app.RunAsync();

@@ -28,6 +28,9 @@ public class ApiTests
             host.UseSetting("ConnectionStrings:Racing", "");
             host.UseSetting("Racing:Rules:CountdownSeconds", "0.2");
             host.UseSetting("Racing:Rules:RaceSeconds", "2");
+            // Las claves guardadas en este equipo no deben influir.
+            host.UseSetting("Racing:ScreenKey", "");
+            host.UseSetting("Racing:Luna:Url", "");
             host.UseSetting("Racing:AdminKey", AdminKey);
             host.UseSetting("Racing:BridgeKey", BridgeKey);
             if (store is not null)
@@ -356,5 +359,91 @@ public class ApiTests
             Assert.Contains("script-src 'self';", Assert.Single(headers.GetValues("Content-Security-Policy")));
             Assert.Equal("nosniff", Assert.Single(headers.GetValues("X-Content-Type-Options")));
         }
+    }
+
+    private static HttpClient Admin(WebApplicationFactory<Program> server)
+    {
+        var client = server.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new("Bearer", AdminKey);
+        return client;
+    }
+
+    [Fact]
+    public async Task El_panel_maneja_los_tres_juegos_y_exige_su_clave()
+    {
+        await using var server = Server();
+        using var anyone = server.CreateClient();
+        Assert.Equal(HttpStatusCode.Forbidden, (await anyone.GetAsync("/api/admin/sessions")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await anyone.PostAsync("/api/admin/sessions/principal/start", null)).StatusCode);
+
+        using var admin = Admin(server);
+        const string Session = "/api/admin/sessions/principal";
+        foreach (var game in new[] { "ZOMBIES", "ARENA", "RACING" })
+        {
+            (await admin.PostAsJsonAsync($"{Session}/select", new { game })).EnsureSuccessStatusCode();
+            await Act(admin, new { action = "JOIN", count = 5 });
+            (await admin.PostAsync($"{Session}/start", null)).EnsureSuccessStatusCode();
+            (await admin.PostAsync($"{Session}/pause", null)).EnsureSuccessStatusCode();
+            var state = await admin.GetFromJsonAsync<JsonElement>(Session);
+            Assert.Equal(game, state.GetProperty("stage").GetProperty("game").GetString());
+            Assert.True(state.GetProperty("stage").GetProperty("paused").GetBoolean());
+            Assert.True(state.GetProperty("participants").GetInt32() >= 5);
+            (await admin.PostAsync($"{Session}/resume", null)).EnsureSuccessStatusCode();
+            (await admin.PostAsync($"{Session}/restart", null)).EnsureSuccessStatusCode();
+        }
+        Assert.Equal(5, (await admin.GetFromJsonAsync<JsonElement>(Session)).GetProperty("circuits").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Los_ajustes_se_leen_se_cambian_y_se_validan()
+    {
+        await using var server = Server();
+        using var admin = Admin(server);
+        const string Settings = "/api/admin/sessions/principal/settings/ZOMBIES";
+        var current = (await admin.GetFromJsonAsync<JsonElement>(Settings)).GetProperty("settings").Deserialize<Dictionary<string, object>>()!;
+        current["waves"] = 3;
+        current["disabledCommands"] = new[] { "HEAL" };
+        current["cooldowns"] = new Dictionary<string, double> { ["ATTACK"] = 2.5 };
+        var response = await admin.PutAsJsonAsync(Settings, current);
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+        var saved = (await admin.GetFromJsonAsync<JsonElement>(Settings)).GetProperty("settings");
+        Assert.Equal(3, saved.GetProperty("waves").GetInt32());
+        Assert.Equal("HEAL", saved.GetProperty("disabledCommands")[0].GetString());
+        Assert.Equal(2.5, saved.GetProperty("cooldowns").GetProperty("ATTACK").GetDouble());
+        current["waves"] = 900;
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PutAsJsonAsync(Settings, current)).StatusCode);
+    }
+
+    [Fact]
+    public async Task La_pantalla_recibe_el_juego_elegido_con_un_solo_formato()
+    {
+        await using var server = Server();
+        using var admin = Admin(server);
+        await using var connection = Connect(server);
+        await connection.StartAsync();
+        var stage = await connection.InvokeAsync<JsonElement>("WatchStage", "principal");
+        Assert.Equal("RACING", stage.GetProperty("game").GetString());
+        var received = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
+        connection.On<JsonElement>("ArcadeUpdated", s =>
+        {
+            if (s.GetProperty("fighters").GetArrayLength() > 0)
+            {
+                received.TrySetResult(s);
+            }
+        });
+        await Act(admin, new { action = "JOIN", count = 2 });
+        (await admin.PostAsJsonAsync("/api/admin/sessions/principal/select", new { game = "ARENA" })).EnsureSuccessStatusCode();
+        var snapshot = await received.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal("ARENA", snapshot.GetProperty("game").GetString());
+        Assert.Equal("ALIVE", snapshot.GetProperty("fighters")[0].GetProperty("status").GetString());
+        Assert.True(snapshot.GetProperty("arena").GetProperty("zone").GetProperty("radius").GetDouble() > 0);
+    }
+
+    [Fact]
+    public async Task El_simulador_fuera_de_desarrollo_exige_la_clave()
+    {
+        await using var server = Server("Live").WithWebHostBuilder(h => h.UseSetting("Racing:Simulator", "true"));
+        using var anyone = server.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anyone.PostAsJsonAsync(Actions, new { action = "JOIN" })).StatusCode);
     }
 }

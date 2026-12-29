@@ -31,6 +31,9 @@ public sealed record LiveEvent
 
     /// <summary>Likes de este aviso, no el total de la persona. Cero si es otro tipo de suceso.</summary>
     public int Likes { get; init; }
+
+    /// <summary>Texto de un comentario. Solo sirve para reconocer órdenes: ni se guarda ni se muestra.</summary>
+    public string? Comment { get; init; }
 }
 
 /// <param name="Count">

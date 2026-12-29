@@ -1,4 +1,5 @@
 using Racing.Domain;
+using Racing.Domain.Arcade;
 
 namespace Racing.WebApi.Simulator;
 
@@ -26,7 +27,11 @@ public sealed class SimulatedAudience(Random random, TimeProvider clock)
 
     public IEnumerable<LiveEvent> Follow() => FromAnyone(LiveEventType.Follow);
 
-    public IEnumerable<LiveEvent> Comment() => FromAnyone(LiveEventType.Comment);
+    public IEnumerable<LiveEvent> Comment(string? text = null) =>
+        FromAnyone(LiveEventType.Comment).Select(e => last = e with { Comment = text ?? "¡Qué buen LIVE!" });
+
+    public IEnumerable<LiveEvent> Orders(GameKind game, int count) =>
+        [.. Enumerable.Range(0, count).SelectMany(_ => Comment(random.GetItems(WordsOf(game), 1)[0]))];
 
     public IEnumerable<LiveEvent> Like(int count) =>
         FromAnyone(LiveEventType.Like).Select(e => last = e with { Likes = count });
@@ -54,7 +59,15 @@ public sealed class SimulatedAudience(Random random, TimeProvider clock)
     public IEnumerable<LiveEvent> RepeatLast() => last is null ? [] : [last];
 
     /// <summary>Actividad espontánea de un segundo de LIVE.</summary>
-    public IEnumerable<LiveEvent> Improvise() => Tap().Concat(ImproviseOne());
+    public IEnumerable<LiveEvent> Improvise(GameKind game) =>
+        Tap().Concat(ImproviseOne()).Concat(Orders(game, (connected.Count + random.Next(8)) / 8));
+
+    private static string[] WordsOf(GameKind game) => game switch
+    {
+        GameKind.Racing => ["TURBO", "ESCUDO", "IZQUIERDA", "DERECHA", "SALTO", "REPARAR"],
+        GameKind.Zombies => ["ATACAR", "ATACAR", "ATACAR", "DEFENDER", "CURAR", "RECARGAR", "RESCATAR", "RECOGER", "REPARAR", "ESCONDERSE"],
+        _ => ["CORRER", "SALTAR", "IZQUIERDA", "DERECHA", "ESCONDERSE", "ATACAR", "ATACAR", "DEFENDER", "CURAR"],
+    };
 
     /// <summary>Unos tocan mucho, otros poco y uno de cada cuatro nada.</summary>
     private IEnumerable<LiveEvent> Tap() =>
@@ -65,7 +78,9 @@ public sealed class SimulatedAudience(Random random, TimeProvider clock)
 
     private IEnumerable<LiveEvent> ImproviseOne() => random.NextDouble() switch
     {
-        < 0.35 => SendGift(random.GetItems(GiftSample.Catalog, 1)[0], 1),
+        < 0.25 => SendGift(GiftSample.Catalog[random.Next(2)], 1),
+        < 0.32 => SendGift(GiftSample.Catalog[2 + random.Next(2)], 1),
+        < 0.33 => SendGift(GiftSample.Catalog[^1], 1),
         < 0.45 => SendStreak(GiftSample.Catalog[0], random.Next(2, 6)),
         < 0.55 => Follow(),
         < 0.70 => Comment(),

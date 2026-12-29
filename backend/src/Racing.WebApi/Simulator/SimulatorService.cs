@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Racing.Application;
+using Racing.Application.Arcade;
 using Racing.Domain;
 
 namespace Racing.WebApi.Simulator;
@@ -10,6 +11,9 @@ public enum SimulatorAction
     JoinAgain,
     Follow,
     Comment,
+
+    /// <summary>Tantas órdenes al azar del juego actual como indique la cantidad.</summary>
+    Orders,
     Like,
     Gift,
     Streak,
@@ -23,13 +27,13 @@ public enum SimulatorAction
     AutoOff,
 }
 
-public sealed record SimulatorRequest(SimulatorAction Action, int Count = 1, string? GiftId = null);
+public sealed record SimulatorRequest(SimulatorAction Action, int Count = 1, string? GiftId = null, string? Text = null);
 
 /// <param name="Outcomes">Cuántos sucesos tuvo cada resultado, según el motor.</param>
 public sealed record SimulatorReport(int Sent, IReadOnlyDictionary<EventOutcome, int> Outcomes, bool Auto);
 
-/// <summary>SOLO DESARROLLO. Envía sucesos ficticios por la misma entrada que usará TikTok.</summary>
-public sealed class SimulatorService(SessionRegistry sessions, LiveEventIngestor ingestor, TimeProvider clock)
+/// <summary>Solo en desarrollo o con Racing:Simulator. Envía sucesos ficticios por la misma entrada que usará TikTok.</summary>
+public sealed class SimulatorService(GameRegistry sessions, LiveEventIngestor ingestor, TimeProvider clock)
     : BackgroundService
 {
     public const int MaxCount = 200;
@@ -37,7 +41,7 @@ public sealed class SimulatorService(SessionRegistry sessions, LiveEventIngestor
     private readonly ConcurrentDictionary<string, SimulatedSession> simulated = new();
 
     /// <exception cref="InvalidOperationException">El estado de la carrera no permite la orden.</exception>
-    public SimulatorReport Execute(SessionHost session, SimulatorRequest request)
+    public SimulatorReport Execute(GameHost session, SimulatorRequest request)
     {
         var target = simulated.GetOrAdd(session.Id, _ => new SimulatedSession(clock));
         lock (target)
@@ -65,7 +69,7 @@ public sealed class SimulatorService(SessionRegistry sessions, LiveEventIngestor
         }
     }
 
-    private void Improvise(SessionHost session)
+    private void Improvise(GameHost session)
     {
         if (!simulated.TryGetValue(session.Id, out var target))
         {
@@ -75,13 +79,13 @@ public sealed class SimulatorService(SessionRegistry sessions, LiveEventIngestor
         {
             if (target.Auto)
             {
-                Send(session, target, target.Audience.Improvise());
+                Send(session, target, target.Audience.Improvise(session.Game));
             }
         }
     }
 
     private static IEnumerable<LiveEvent> EventsFor(
-        SessionHost session,
+        GameHost session,
         SimulatedSession target,
         SimulatorRequest request)
     {
@@ -90,13 +94,13 @@ public sealed class SimulatorService(SessionRegistry sessions, LiveEventIngestor
         switch (request.Action)
         {
             case SimulatorAction.StartRace:
-                session.Command(s => s.StartRace());
+                session.Start();
                 return [];
             case SimulatorAction.FinishRace:
-                session.Command(s => s.FinishRace());
+                session.Finish();
                 return [];
             case SimulatorAction.ResetSession:
-                session.Command(s => s.Reset());
+                session.Clear();
                 target.Restart();
                 return [];
             case SimulatorAction.AutoOn or SimulatorAction.AutoOff:
@@ -108,7 +112,8 @@ public sealed class SimulatorService(SessionRegistry sessions, LiveEventIngestor
                     SimulatorAction.Join => audience.Join(request.Count),
                     SimulatorAction.JoinAgain => audience.JoinAgain(),
                     SimulatorAction.Follow => audience.Follow(),
-                    SimulatorAction.Comment => audience.Comment(),
+                    SimulatorAction.Comment => audience.Comment(request.Text),
+                    SimulatorAction.Orders => audience.Orders(session.Game, request.Count),
                     SimulatorAction.Like => audience.Like(request.Count),
                     SimulatorAction.Gift => audience.SendGift(gift, request.Count),
                     SimulatorAction.Streak => audience.SendStreak(gift, request.Count),
@@ -120,7 +125,7 @@ public sealed class SimulatorService(SessionRegistry sessions, LiveEventIngestor
         }
     }
 
-    private SimulatorReport Send(SessionHost session, SimulatedSession target, IEnumerable<LiveEvent> events)
+    private SimulatorReport Send(GameHost session, SimulatedSession target, IEnumerable<LiveEvent> events)
     {
         var results = events.Select(e => ingestor.Ingest(session.Id, e)).ToList();
         if (results.FirstOrDefault(r => r.Error is not null) is { } invalid)

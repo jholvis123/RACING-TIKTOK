@@ -1,8 +1,9 @@
-using Racing.Application;
+using Racing.Application.Arcade;
+using Racing.WebApi.Access;
 
 namespace Racing.WebApi.Simulator;
 
-/// <summary>SOLO DESARROLLO. Program.cs no registra nada de esto en otros entornos.</summary>
+/// <summary>Program.cs solo registra esto en desarrollo, o si se pide con Racing:Simulator para ensayar.</summary>
 public static class SimulatorEndpoints
 {
     public static IServiceCollection AddSimulator(this IServiceCollection services) =>
@@ -10,10 +11,15 @@ public static class SimulatorEndpoints
             .AddSingleton<SimulatorService>()
             .AddHostedService(provider => provider.GetRequiredService<SimulatorService>());
 
-    public static void MapSimulator(this IEndpointRouteBuilder app)
+    /// <param name="isProtected">Fuera de desarrollo exige la clave de administración.</param>
+    public static void MapSimulator(this IEndpointRouteBuilder app, bool isProtected)
     {
         var group = app.MapGroup("/api/dev");
-        group.MapGet("/simulator", (SessionRegistry sessions) => new
+        if (isProtected)
+        {
+            group.RequireAuthorization(KeyAccess.Admin);
+        }
+        group.MapGet("/simulator", (GameRegistry sessions) => new
         {
             Sessions = sessions.All.Select(s => s.Id).Order(),
             Gifts = GiftSample.Catalog,
@@ -24,7 +30,7 @@ public static class SimulatorEndpoints
     private static IResult Execute(
         string sessionId,
         SimulatorRequest request,
-        SessionRegistry sessions,
+        GameRegistry sessions,
         SimulatorService simulator)
     {
         if (sessions.Find(sessionId) is not { } session)

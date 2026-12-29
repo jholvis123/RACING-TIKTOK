@@ -1,9 +1,10 @@
-// Comprueba que el paquete de producción no contiene el simulador.
+// Comprueba que el paquete de producción no contiene las herramientas de desarrollo. El simulador del
+// panel sí está: el servidor lo rechaza salvo que se pida con Racing:Simulator y la clave de administración.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const DIST = '../backend/src/Racing.WebApi/wwwroot';
-const FORBIDDEN = ['api/dev', 'JOIN_AGAIN'];
+const FORBIDDEN = ['JOIN_AGAIN'];
 
 const bundles = readdirSync(DIST, { recursive: true }).filter((file) => file.endsWith('.js'));
 if (bundles.length === 0) {
